@@ -18,6 +18,7 @@
 ## ドキュメント
 
 - [docs/hackathon/](docs/hackathon/) — ハッカソン情報のスナップショット
+- [docs/research/artifact-learning/](docs/research/artifact-learning/) — プロダクト案（Artifact Critic）の研究ノート
 
 ## プロダクト
 
