@@ -77,7 +77,7 @@ print(est.estimated_credits_consumed)
 print([m.id for m in client.autoscientist.list_models().models])
 run = client.autoscientist.create(
     dataset_id=ds.dataset_id,
-    model="google/gemma-3-4b-it",       # 省略可
+    model="Qwen/Qwen3.5-2B",            # 省略可。ID は list_models() で確認
     training_method="instruction",      # SFT。"alignment" で SFT→DPO
     max_iterations=1,                   # 1〜5、既定 3。ハッカソン中はまず 1
     augmentation_domain_rows=0,         # 0〜40000（増やすとクレジット消費）
@@ -111,14 +111,32 @@ client.responses.create(model="qwen3.5-397b", input="...").output_text
 
 ## 対応ベースモデルと最低行数
 
-実行時は `list_models()` を正とする。
+実行時は `list_models()` / MCP `list_training_models` を正とする。**公式ドキュメントの一覧と実際の一覧は食い違っている**（ドキュメントにある `Qwen3.5-0.8B`, `gemma-3-4b-it`, `Llama-3.2-3B`, `Mistral-7B`, `gemma-3-*-VLM` は実際の一覧になかった）。
 
-| 用途 | 主なモデル | 最低行数 |
-| --- | --- | --- |
-| テキスト小型（まず試す） | `Qwen/Qwen3.5-0.8B`, `meta-llama/Llama-3.2-3B-Instruct`, `google/gemma-3-4b-it` | 1,000 |
-| テキスト中〜大型 | `openai/gpt-oss-20b`, `Mistral-7B`, `Llama-3.3-70B` 等 | 1,000 |
-| 大型（Gemma 26B+ / Qwen 35B+ / NVIDIA） | `google/gemma-4-31B-it`, `Qwen/Qwen3.6-35B-A3B` 等 | 10,000 |
-| VLM（すべて LoRA） | `google/gemma-3-4b-it-VLM`, `gemma-3-27b-it-VLM`, `gemma-4-31B-it-VLM`, `Qwen/Qwen3.5-4B`, `Qwen/Qwen3.5-9B` | 1,000 超 |
+2026-11-28 に `list_training_models` で取得した一覧:
+
+| モデルID | サイズ | 方式 | 学習種別 | reasoning |
+| --- | --- | --- | --- | --- |
+| `Qwen/Qwen3.5-2B` | 2B | sft, dpo | lora, full | ○ |
+| `Qwen/Qwen3.5-4B` | 4B | sft, dpo | lora, full | ○ |
+| `Qwen/Qwen3-4B-Base` | 4B | sft, dpo | lora, full | ○ |
+| `google/gemma-3-4b-pt` | 4B | sft のみ | lora, full | |
+| `Qwen/Qwen3.5-9B` | 9B | sft, dpo | lora | |
+| `openai/gpt-oss-20b` | 20B | sft, dpo | lora | ○ |
+| `nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16` | 30B | sft, dpo | lora | ○ |
+| `google/gemma-4-31B-it` | 31B | sft, dpo | lora, full | ○ |
+| `google/gemma-4-31B-it-VLM` | 31B | sft, dpo | lora | |
+| `Qwen/Qwen3.6-35B-A3B` | 35B | sft, dpo | lora | ○ |
+| `mistralai/Mixtral-8x7B-Instruct-v0.1` | 46.7B | sft, dpo | lora, full | |
+| `meta-llama/Llama-3.3-70B-Instruct-Reference` | 70B | sft, dpo | lora, full | |
+| `meta-llama/Llama-4-Scout-17B-16E-Instruct` | 109B | sft, dpo | lora | |
+| `openai/gpt-oss-120b` | 120B | sft, dpo | lora | ○ |
+| `nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16` | 120B | sft, dpo | lora | |
+| `Qwen/Qwen3.5-122B-A10B` | 122B | sft, dpo | lora | ○ |
+
+- **まず試すならテキストは `Qwen/Qwen3.5-2B`**（最小・最低 1,000 行）
+- **画像（VLM）は明示されているのが `google/gemma-4-31B-it-VLM` だけ**。ドキュメントでは `Qwen/Qwen3.5-4B` / `9B` もマルチモーダル扱いだが、一覧上の区別はないので画像データを受け付けるか要確認。31B は最低行数が 10,000 になる可能性がある（ドキュメントの「Gemma 26B 以上は 10,000」ルール）
+- ドキュメント上の最低行数ルール: 原則 1,000、Gemma 26B+ / Qwen 35B+ / NVIDIA は 10,000
 
 - SFT 最低 1,000 行、DPO 最低 12,000 行（拡張分込み）。品質目安は 20,000 行
 - **マルチモーダルは augmentation 不可** → 自前で 1,000 行超を用意する必要がある
@@ -135,5 +153,6 @@ client.responses.create(model="qwen3.5-397b", input="...").output_text
 
 - [ ] クレジット登録（運営案内待ち）と残高確認
 - [ ] 小さなジョブ（最小行数・小型モデル・`max_iterations=1`）の費用と所要時間
-- [ ] VLM データの画像の渡し方
+- [ ] VLM データの画像の渡し方、`Qwen/Qwen3.5-4B` / `9B` が画像を受け付けるか、`gemma-4-31B-it-VLM` の最低行数
+- [x] MCP 接続（2026-11-28 確認。データセット・学習ジョブともに 0 件）
 - [ ] 学習済みモデルをホスト推論できるか（できなければローカル推論）
