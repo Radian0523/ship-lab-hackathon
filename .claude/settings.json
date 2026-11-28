@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "adaption": {
+      "source": {
+        "source": "github",
+        "repo": "adaptionlabs/adaption-claude-plugin"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "adaption@adaption": true
+  }
+}

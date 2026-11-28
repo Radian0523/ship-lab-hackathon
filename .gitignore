@@ -39,3 +39,11 @@ venv/
 # Misc
 tmp/
 *.tmp
+
+# ML artifacts / data
+checkpoints/
+*.tgz
+*.tar.gz
+*.safetensors
+data/raw/
+data/generated/
