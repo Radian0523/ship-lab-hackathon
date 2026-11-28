@@ -19,6 +19,17 @@
 
 - [docs/hackathon/](docs/hackathon/) — ハッカソン情報のスナップショット
 - [docs/research/artifact-learning/](docs/research/artifact-learning/) — プロダクト案（Artifact Critic）の研究ノート
+- [docs/ideas.md](docs/ideas.md) — テーマとの対応表・判定基準
+- [docs/tools/adaption.md](docs/tools/adaption.md) — Adaption の使い方まとめ
+
+## セットアップ
+
+```bash
+cp .env.example .env   # ADAPTION_API_KEY を設定
+uv run scripts/adaption_smoke.py   # 疎通確認（クレジットは使わない）
+```
+
+Claude Code では公式 Adaption プラグインが有効になる（`.claude/settings.json`）。初回は `/mcp` から Adaption を Authenticate。
 
 ## プロダクト
 

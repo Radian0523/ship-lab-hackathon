@@ -11,6 +11,13 @@ ShipLabHackathon（2026-12-14〜12-21）に個人で出すプロダクトのリ�
 ## 構想メモ
 
 - `docs/research/artifact-learning/` にプロダクト案（既存成果物から専門Criticを学習する構想）の研究ノートがある。暫定案は `07-hackathon.md`。
+- テーマに本案をつなげられるか未定。テーマ別の対応表と判定基準は `docs/ideas.md`。テーマ発表後は `kickoff` スキルで計画を `docs/plan.md` にまとめる。
+
+## Adaption
+
+- 公式プラグイン `adaption@adaption`（MCP）を `.claude/settings.json` で有効化している。API・制約のまとめは `docs/tools/adaption.md`、このrepoでの進め方は `adaption-workflow` スキル。
+- クレジットを使う操作（学習ジョブ、データ拡張・生成等）は実行前に必ずユーザーに確認する。
+- APIキーは `.env` の `ADAPTION_API_KEY`（`.env.example` 参照）。
 
 ## Git 運用
 
