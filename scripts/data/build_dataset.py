@@ -33,6 +33,14 @@ def norm(t): return unicodedata.normalize("NFKC", t)
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 def nums(t): return collections.Counter(x.replace(",", "") for x in NUM.findall(norm(t)))
 
+MIN_MARKERS = 1  # 入力が正解より目印を何個以上多く持つか。2 にすると natural がほぼ残らない（1,350行）
+MARKERS = [r"\*\*", r"^\s*[-・]\s", r"^\s*\d+[.)]\s", r"——|―|—", r"ではなく", r"単なる", r"鍵(?:となる|を握る)", r"注目すべき", r"浮き彫り",
+           r"不可欠", r"と言える(?:だろう|でしょう)?。", r"このように、|以上のように、|総じて、|つまり、", r"結論から言えば", r"極めて|力強く|大きな転換点",
+           r"後押し|紐解|両輪|土台|蝕", r"第[一二三]に、|まず、.*次に、", r"読み取れる|評価できる|示唆して", r"重要(?:です|である)。", r"[🚀💡✅📌🔑]"]
+def slop_markers(t):
+    """AIっぽさの目印がいくつあるか（粗い数え方）。学習データの選別にだけ使う。"""
+    return sum(1 for m in MARKERS if re.search(m, t, flags=re.M | re.S))
+
 def check(rec, slop):
     h = rec["human"]
     if rec["kind"] == "identity": return None
@@ -46,6 +54,8 @@ def check(rec, slop):
     if sum(extra.values()) > 2: return "extra_numbers"
     if difflib.SequenceMatcher(None, h, slop).ratio() > 0.92: return "too_similar"
     if re.search(r"[〇○]{2}|（提案テーマ）|\(提案テーマ\)", slop): return "placeholder"
+    # 入力がすでに素直な文章だと「別の言い方 → 別の言い方」になり、写すのが一番楽な正解になってしまう（1本目の学習の失敗）
+    if slop_markers(slop) - slop_markers(h) < MIN_MARKERS: return "not_sloppy_enough"
     return None
 
 if __name__ == "__main__":
@@ -58,6 +68,12 @@ if __name__ == "__main__":
         row = {"prompt": INSTRUCTION + "\n\n" + slop, "completion": r["human"], "id": r["id"], "split": r["split"], "kind": r["kind"],
                "style": r.get("style"), "traits": r.get("traits"), "source": r["source"], "url": r["url"]}
         (drop if why else keep).append({**row, "why": why, "slop_raw": r["slop"]} if why else row)
+    # そのまま返す例は、直す例の1割までに減らす（1本目は3割強あり、入力を写すだけのモデルになった）
+    ident = sorted((k for k in keep if k["kind"] == "identity"), key=lambda k: k["id"])
+    fix = [k for k in keep if k["kind"] != "identity"]
+    cap = len(fix) // 10
+    drop += [{**k, "why": "identity_capped", "slop_raw": ""} for k in ident[cap:]]
+    keep = fix + ident[:cap]
     for name in ("train", "eval"):
         with open(GEN / f"{name}.jsonl", "w") as f:
             for r in keep:
