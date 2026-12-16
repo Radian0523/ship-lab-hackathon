@@ -7,11 +7,12 @@
     uv run scripts/train/adaption_run.py upload [ファイル] [名前]
     uv run scripts/train/adaption_run.py recommend <dataset_id> <model>
     uv run scripts/train/adaption_run.py create <dataset_id> <model> <max_iterations> [メモ]   ← クレジットを使う
+        学習設定を上書きするときは環境変数 HP にJSONで渡す。例: HP='{"n_epochs": 3, "learning_rate": 1e-4}'
     uv run scripts/train/adaption_run.py status [run_id ...]
     uv run scripts/train/adaption_run.py wait <run_id>
     uv run scripts/train/adaption_run.py download <run_id>
 """
-import datetime, json, pathlib, sys
+import datetime, json, os, pathlib, sys
 from adaption import Adaption
 from dotenv import load_dotenv
 
@@ -45,10 +46,12 @@ elif cmd == "recommend":
     except Exception as e: print("best_launch_config failed:", type(e).__name__, str(e)[:300])
 elif cmd == "create":
     ds, model, iters = args[0], args[1], int(args[2])
+    hp = json.loads(os.environ["HP"]) if os.environ.get("HP") else None
+    extra = {"hyperparams": hp} if hp else {}
     run = client.autoscientist.create(dataset_id=ds, model=model, training_method="instruction", max_iterations=iters,
-                                      augmentation_domain_rows=0, augmentation_general_rows=0)
+                                      augmentation_domain_rows=0, augmentation_general_rows=0, **extra)
     r = dump(run); print(json.dumps(r, ensure_ascii=False, indent=1)[:3000])
-    d = load(); d["runs"].append({"run_id": run.id, "dataset_id": ds, "model": model, "max_iterations": iters, "note": " ".join(args[3:]), "created_at": now()}); save(d)
+    d = load(); d["runs"].append({"run_id": run.id, "dataset_id": ds, "model": model, "max_iterations": iters, "hyperparams": hp, "note": " ".join(args[3:]), "created_at": now()}); save(d)
 elif cmd == "status":
     ids = args or [r["run_id"] for r in load()["runs"]]
     for i in ids:
