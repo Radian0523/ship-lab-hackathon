@@ -1,0 +1,21 @@
+{
+  "datasets": [
+    {
+      "dataset_id": "e6be5c0c-1e43-40fb-8ec1-de72b71d87a8",
+      "name": "deslop-ja-train",
+      "file": "train_upload.jsonl",
+      "rows": 3834,
+      "at": "2026-12-16T17:24:51+09:00"
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "693a36bf-ee25-4376-8b73-81325b25cd47",
+      "dataset_id": "e6be5c0c-1e43-40fb-8ec1-de72b71d87a8",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "note": "費用と時間を測る最初の1本",
+      "created_at": "2026-12-16T17:25:01+09:00"
+    }
+  ]
+}
