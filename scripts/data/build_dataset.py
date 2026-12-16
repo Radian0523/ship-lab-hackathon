@@ -1,4 +1,4 @@
-"""pairs_raw.jsonl を掃除・検査して、学習用と評価用のファイルを作る。標準ライブラリのみ。
+"""pairs_raw.jsonl（と2周目の pairs_raw2.jsonl）を掃除・検査して、学習用と評価用のファイルを作る。標準ライブラリのみ。
 
     python3 scripts/data/build_dataset.py [--show N]
 
@@ -33,6 +33,7 @@ def norm(t): return unicodedata.normalize("NFKC", t)
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 def nums(t): return collections.Counter(x.replace(",", "") for x in NUM.findall(norm(t)))
 
+MAX_RATIO = 1.8  # 入力の長さ ÷ 正解の長さ の上限（1周目の組）
 MIN_MARKERS = 1  # 入力が正解より目印を何個以上多く持つか。2 にすると natural がほぼ残らない（1,350行）
 MARKERS = [r"\*\*", r"^\s*[-・]\s", r"^\s*\d+[.)]\s", r"——|―|—", r"ではなく", r"単なる", r"鍵(?:となる|を握る)", r"注目すべき", r"浮き彫り",
            r"不可欠", r"と言える(?:だろう|でしょう)?。", r"このように、|以上のように、|総じて、|つまり、", r"結論から言えば", r"極めて|力強く|大きな転換点",
@@ -46,13 +47,14 @@ def check(rec, slop):
     if rec["kind"] == "identity": return None
     if not slop: return "empty"
     ratio = len(slop) / len(h)
+    tight = rec["kind"] == "tight"  # 2周目。内容と分量を変えずに癖だけ付けた版
     if ratio < 0.7: return "too_short"
-    if ratio > 2.3: return "too_long"
+    if ratio > (1.5 if tight else MAX_RATIO): return "too_long"
     missing = nums(h) - nums(slop)
     if sum(missing.values()) > 0: return "number_missing_in_input"
     extra = nums(slop) - nums(h)
     if sum(extra.values()) > 2: return "extra_numbers"
-    if difflib.SequenceMatcher(None, h, slop).ratio() > 0.92: return "too_similar"
+    if difflib.SequenceMatcher(None, h, slop).ratio() > (0.97 if tight else 0.92): return "too_similar"
     if re.search(r"[〇○]{2}|（提案テーマ）|\(提案テーマ\)", slop): return "placeholder"
     # 入力がすでに素直な文章だと「別の言い方 → 別の言い方」になり、写すのが一番楽な正解になってしまう（1本目の学習の失敗）
     if slop_markers(slop) - slop_markers(h) < MIN_MARKERS: return "not_sloppy_enough"
@@ -60,7 +62,7 @@ def check(rec, slop):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--show", type=int, default=0); a = ap.parse_args()
-    recs = [json.loads(l) for l in open(GEN / "pairs_raw.jsonl")]
+    recs = [json.loads(l) for n in ("pairs_raw.jsonl", "pairs_raw2.jsonl") if (GEN / n).exists() for l in open(GEN / n)]
     keep, drop = [], []
     for r in recs:
         slop = clean(r["slop"]) if r["kind"] != "identity" else r["slop"]

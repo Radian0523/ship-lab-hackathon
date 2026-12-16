@@ -8,7 +8,7 @@
 
 入力は {"id", "text"} か {"id", "prompt", "completion"}。手元（Apple Silicon の MPS）で動かす。
 """
-import json, sys, time, torch
+import json, os, sys, time, torch
 from transformers import AutoModelForImageTextToText, AutoTokenizer
 from peft import PeftModel
 
@@ -37,7 +37,7 @@ def gen(m, prompt):
 
 prompts = [r["prompt"] if "prompt" in r else INSTRUCTION + "\n\n" + r["text"] for r in rows]
 res = [{"id": r.get("id"), "prompt": p, "reference": r.get("completion")} for r, p in zip(rows, prompts)]
-for x in res:
+for x in ([] if os.environ.get("SKIP_BASE") else res):  # SKIP_BASE=1 で育てる前の出力を省く
     x["base"], x["base_sec"] = gen(model, x["prompt"]); print("base", x["id"], round(x["base_sec"], 1), flush=True)
 import warnings
 with warnings.catch_warnings(record=True) as w:
