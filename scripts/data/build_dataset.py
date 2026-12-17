@@ -44,7 +44,7 @@ def slop_markers(t):
     return sum(1 for m in MARKERS if re.search(m, t, flags=re.M | re.S))
 
 def register(t):
-    polite = len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)); plain = len(re.findall(r"(?:である|た|る|い|だ)。", t))
+    polite = len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)); plain = len(re.findall(r"(?<!まし)(?<!でし)(?<!くださ)(?:である|た|る|い|だ)。", t))  # 「ました。」を、である調に数えない
     return "polite" if polite > plain else "plain" if plain > polite else ""
 
 def check(rec, slop):
@@ -56,7 +56,7 @@ def check(rec, slop):
     tight = rec["kind"] == "tight" or doc  # 2周目。内容と分量を変えずに癖だけ付けた版
     if ratio < 0.7: return "too_short"
     if ratio > (1.8 if doc else 1.5 if tight else MAX_RATIO): return "too_long"
-    if doc and register(h) and register(slop) and register(h) != register(slop): return "register_mismatch"  # 文体の変換を覚えさせない
+    if register(h) and register(slop) and register(h) != register(slop): return "register_mismatch"  # 文体の変換を覚えさせない（全種類。作る側のモデルが、です・ます調を、である調に変えることがある）
     if doc: slop = re.sub(r"(?m)^\s*(?:\*\*)?\d+[.．)）]\s*", "", slop)  # 行頭の番号は、余計な数字に数えない
     missing = nums(h) - nums(slop)
     if sum(missing.values()) > 0: return "number_missing_in_input"

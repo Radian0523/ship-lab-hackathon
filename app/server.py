@@ -68,7 +68,7 @@ def norm(t): return unicodedata.normalize("NFKC", t)
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 NAME = re.compile(r"[A-Za-z][A-Za-z0-9+\-.]{1,}|[ァ-ヴー]{4,}|「[^」]{2,20}」|『[^』]{2,30}』")
 def register(t):
-    polite = len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)); plain = len(re.findall(r"(?:である|た|る|い|だ)。", t))
+    polite = len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)); plain = len(re.findall(r"(?<!まし)(?<!でし)(?<!くださ)(?:である|た|る|い|だ)。", t))  # 「ました。」を、である調に数えない
     return "です・ます調" if polite > plain else "である調" if plain > polite else ""
 
 def check(src, dst):

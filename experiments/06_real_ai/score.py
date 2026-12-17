@@ -21,7 +21,7 @@ def body(t):
 def nums(t): return set(x.replace(",", "") for x in NUM.findall(unicodedata.normalize("NFKC", body(t))))
 def lint(t): return json.loads(subprocess.run([sys.executable, str(LINT), "--json", "-"], input=t, capture_output=True, text=True).stdout)
 def minority(t):
-    p = len(re.findall(r"(?:ます|です|ました|でした|ません|でしょう)。", t)); q = len(re.findall(r"(?:である|た|る|い|だ|う)。", t)) - len(re.findall(r"でしょう。", t))
+    p = len(re.findall(r"(?:ます|です|ました|でした|ません|でしょう)。", t)); q = len(re.findall(r"(?<!まし)(?<!でし)(?<!くださ)(?<!でしょ)(?:である|た|る|い|だ|う)。", t))
     return min(p, q) / max(1, p + q)
 def foreign(src, dst):
     for ch in set(dst) - set(src):

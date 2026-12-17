@@ -8,7 +8,7 @@ from build_dataset import slop_markers, nums
 
 INS = "書き直した文章だけを出力してください。"
 def sim(a, b): return difflib.SequenceMatcher(None, a, b).ratio()
-def polite(t): return len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)) > len(re.findall(r"(?:である|た|る|い|だ)。", t))
+def polite(t): return len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)) > len(re.findall(r"(?<!まし)(?<!でし)(?<!くださ)(?:である|た|る|い|だ)。", t))
 for arg in sys.argv[1:]:
     name, path = arg.split("=", 1)
     rows = [json.loads(l) for l in open(path)]
