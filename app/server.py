@@ -5,7 +5,7 @@
 """AIっぽい日本語を書き直す、手元だけで動く小さなWebアプリ。
 
     uv run app/server.py            → http://localhost:8765
-    ADAPTER=checkpoints/run3 PORT=8765 uv run app/server.py
+    ADAPTER=checkpoints/run5 PORT=8765 uv run app/server.py
 
 文章は外に送らない。モデルは Qwen/Qwen3.5-4B に、Adaption で育てたアダプターを重ねたもの。
 """
@@ -20,7 +20,7 @@ from transformers import AutoModelForImageTextToText, AutoTokenizer, TextIterato
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BASE = "Qwen/Qwen3.5-4B"
-ADAPTER = str(ROOT / os.environ.get("ADAPTER", "checkpoints/run3"))
+ADAPTER = str(ROOT / os.environ.get("ADAPTER", "checkpoints/run5"))
 INSTRUCTION = "次の文章を、意味・数字・固有名詞を変えずに、人が書いたような自然で簡潔な日本語に書き直してください。書き直した文章だけを出力してください。"
 MAX_CHUNK = 500  # 学習データの入力は1段落ぶん（おおよそ150〜700字）。それに近い大きさに区切って渡す
 
