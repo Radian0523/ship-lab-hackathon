@@ -20,6 +20,13 @@
       "file": "train_upload_v3.jsonl",
       "rows": 2271,
       "at": "2026-12-16T22:38:54+09:00"
+    },
+    {
+      "dataset_id": "9adc3b4b-605a-46d8-bd9e-bc421b823b27",
+      "name": "deslop-ja-train-v4",
+      "file": "train_upload_v4.jsonl",
+      "rows": 3383,
+      "at": "2026-12-17T11:16:41+09:00"
     }
   ],
   "runs": [
@@ -48,6 +55,15 @@
       "hyperparams": null,
       "note": "v3: 分量を変えない組を追加（生成途中の1,393件ぶん）、長さ比1.8まで",
       "created_at": "2026-12-16T22:38:56+09:00"
+    },
+    {
+      "run_id": "fb16d2d3-cc58-4c59-adb5-8eb4a0cce0f5",
+      "dataset_id": "9adc3b4b-605a-46d8-bd9e-bc421b823b27",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 3,
+      "hyperparams": null,
+      "note": "v4: 分量を変えない組を全部足した3,383行",
+      "created_at": "2026-12-17T11:16:43+09:00"
     }
   ]
 }
