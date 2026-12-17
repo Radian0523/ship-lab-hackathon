@@ -36,7 +36,7 @@ def gen(m, prompt):
     return tok.decode(out[0][ids["input_ids"].shape[1]:], skip_special_tokens=True).strip(), time.time() - t
 
 prompts = [r["prompt"] if "prompt" in r else INSTRUCTION + "\n\n" + r["text"] for r in rows]
-res = [{"id": r.get("id"), "prompt": p, "reference": r.get("completion")} for r, p in zip(rows, prompts)]
+res = [{"id": r.get("id"), "kind": r.get("kind"), "prompt": p, "reference": r.get("completion")} for r, p in zip(rows, prompts)]
 for x in ([] if os.environ.get("SKIP_BASE") else res):  # SKIP_BASE=1 で育てる前の出力を省く
     x["base"], x["base_sec"] = gen(model, x["prompt"]); print("base", x["id"], round(x["base_sec"], 1), flush=True)
 import warnings

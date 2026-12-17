@@ -64,6 +64,21 @@
       "hyperparams": null,
       "note": "v4: 分量を変えない組を全部足した3,383行",
       "created_at": "2026-12-17T11:16:43+09:00"
+    },
+    {
+      "run_id": "96d77e04-1c3a-410a-b4ad-d5dcb981fa05",
+      "dataset_id": "9adc3b4b-605a-46d8-bd9e-bc421b823b27",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "v4データ、3本目と同じ強さの設定（r=64、4周、2e-4）",
+      "created_at": "2026-12-17T13:18:01+09:00"
     }
   ]
 }
