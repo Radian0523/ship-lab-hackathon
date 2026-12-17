@@ -34,3 +34,16 @@ Claude Code では公式 Adaption プラグインが有効になる（`.claude/s
 ## プロダクト
 
 （テーマ発表後に記載）
+
+## 動かし方（書き直しアプリ）
+
+```bash
+uv run app/server.py
+```
+
+`http://localhost:8765` を開き、文章を貼って「書き直す」を押す。文章は外に送らない。
+
+- 必要なもの: Apple Silicon の Mac（メモリ16GB以上を想定）、[uv](https://docs.astral.sh/uv/)。初回は `Qwen/Qwen3.5-4B`（約8GB）を取りに行く。
+- 育てたアダプターは `checkpoints/run3/` に置く（git には入れていない）。別の場所を使うときは `ADAPTER=checkpoints/別の名前 uv run app/server.py`。
+- 「変えたところ」で、消した部分と足した部分が見られる。数字や固有名詞らしい語が消えたときは、注意を出す。
+- 「育てる前のモデルとも比べる」で、同じ文章を元のモデルにも書き直させて並べる。

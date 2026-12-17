@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIっぽさを消す</title>
+<style>
+  :root { --ink:#1c1b19; --sub:#6b6862; --line:#d9d5cc; --bg:#f6f4ef; --paper:#fffefb; --del:#b3261e; --ins:#1d6b3a; --warn:#8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.8 "Hiragino Sans","Yu Gothic",system-ui,sans-serif; }
+  header { display:flex; align-items:baseline; gap:16px; padding:14px 24px; border-bottom:1px solid var(--line); }
+  h1 { font-size:17px; margin:0; font-weight:600; }
+  header p { margin:0; color:var(--sub); font-size:13px; }
+  main { display:grid; grid-template-columns:1fr 1fr; gap:0; height:calc(100vh - 56px); }
+  section { display:flex; flex-direction:column; min-height:0; padding:16px 24px; }
+  section + section { border-left:1px solid var(--line); background:var(--paper); }
+  .bar { display:flex; align-items:center; gap:10px; margin-bottom:10px; min-height:34px; flex-wrap:wrap; }
+  .bar h2 { font-size:13px; font-weight:600; margin:0 auto 0 0; color:var(--sub); }
+  textarea { flex:1; width:100%; resize:none; border:1px solid var(--line); background:var(--paper); padding:14px; font:inherit; color:inherit; outline:none; }
+  textarea:focus { border-color:var(--ink); }
+  button, select { font:inherit; font-size:13px; padding:5px 12px; border:1px solid var(--ink); background:var(--paper); color:var(--ink); cursor:pointer; }
+  button.main { background:var(--ink); color:var(--paper); }
+  button:disabled { opacity:.4; cursor:default; }
+  button.tab { border-color:var(--line); color:var(--sub); }
+  button.tab[aria-pressed=true] { border-color:var(--ink); color:var(--ink); }
+  label { font-size:13px; color:var(--sub); display:flex; align-items:center; gap:5px; }
+  #out { flex:1; overflow:auto; }
+  .chunk { padding:0 0 14px; margin:0 0 14px; border-bottom:1px solid var(--line); }
+  .chunk:last-child { border-bottom:0; }
+  .text { white-space:pre-wrap; margin:0; }
+  .meta { font-size:12px; color:var(--sub); margin-top:6px; }
+  .warn { font-size:12.5px; color:var(--warn); margin-top:6px; }
+  .base { margin-top:10px; padding-left:12px; border-left:2px solid var(--line); color:var(--sub); }
+  .base b { display:block; font-size:12px; font-weight:600; }
+  del { color:var(--del); text-decoration:line-through; text-decoration-thickness:1px; }
+  ins { color:var(--ins); text-decoration:underline; text-underline-offset:3px; }
+  .empty { color:var(--sub); font-size:13px; }
+  #sum { font-size:12px; color:var(--sub); margin-top:8px; min-height:20px; }
+  @media (max-width: 800px) { main { grid-template-columns:1fr; height:auto; } section + section { border-left:0; border-top:1px solid var(--line); } textarea { min-height:240px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>AIっぽさを消す</h1>
+  <p>文章はこのパソコンの中だけで処理します。外には送りません。</p>
+</header>
+<main>
+  <section>
+    <div class="bar">
+      <h2>もとの文章</h2>
+      <select id="sample"><option value="">例文を入れる</option></select>
+      <label><input type="checkbox" id="cmp">育てる前のモデルとも比べる</label>
+      <button class="main" id="go">書き直す</button>
+    </div>
+    <textarea id="src" placeholder="AIが書いたレポートや提案資料の文章を貼ってください"></textarea>
+    <div id="sum"></div>
+  </section>
+  <section>
+    <div class="bar">
+      <h2>書き直した文章</h2>
+      <button class="tab" id="tabText" aria-pressed="true">仕上がり</button>
+      <button class="tab" id="tabDiff" aria-pressed="false">変えたところ</button>
+      <button id="copy" disabled>コピー</button>
+    </div>
+    <div id="out"><p class="empty">左に文章を貼って「書き直す」を押すと、ここに結果が出ます。</p></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let state = [], mode = "text", busy = false;
+
+// 文字単位の差分（共通部分列）。1かたまりは長くても千字ほどなので、素直な表で足りる。
+function diff(a, b) {
+  const n = a.length, m = b.length, w = m + 1, t = new Uint16Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    t[i * w + j] = a[i] === b[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+  const ops = []; let i = 0, j = 0;
+  const push = (k, c) => { const l = ops[ops.length - 1]; if (l && l[0] === k) l[1] += c; else ops.push([k, c]); };
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { push("=", a[i]); i++; j++; }
+    else if (t[(i + 1) * w + j] >= t[i * w + j + 1]) push("-", a[i++]); else push("+", b[j++]);
+  }
+  while (i < n) push("-", a[i++]); while (j < m) push("+", b[j++]);
+  return ops;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function render() {
+  const out = $("out"); out.replaceChildren();
+  state.forEach(c => {
+    const box = el("div", "chunk"), p = el("p", "text");
+    if (mode === "diff" && c.done) diff(c.input, c.output).forEach(([k, s]) => p.append(k === "=" ? s : el(k === "-" ? "del" : "ins", "", s)));
+    else p.textContent = c.output || "…";
+    box.append(p);
+    if (c.done) {
+      box.append(el("div", "meta", `${c.input.length}字 → ${c.output.length}字　${c.sec}秒`));
+      const k = c.check, w = [];
+      if (k.lost_numbers.length) w.push("消えた数字: " + k.lost_numbers.join("、"));
+      if (k.new_numbers.length) w.push("増えた数字: " + k.new_numbers.join("、"));
+      if (k.lost_names.length) w.push("消えた語: " + k.lost_names.join("、"));
+      if (w.length) box.append(el("div", "warn", "確認してください — " + w.join("　")));
+    }
+    if (c.base != null) { const b = el("div", "base"); b.append(el("b", "", "育てる前のモデル"), el("p", "text", c.base || "…")); box.append(b); }
+    out.append(box);
+  });
+}
+
+async function run(text, base) {
+  const res = await fetch("/api/rewrite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, base }) });
+  const rd = res.body.getReader(), dec = new TextDecoder(); let buf = "";
+  for (;;) {
+    const { value, done } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n"); buf = lines.pop();
+    for (const l of lines) {
+      if (!l) continue; const ev = JSON.parse(l);
+      if (ev.type === "start" && !base) state = ev.chunks.map(c => ({ input: c, output: "", done: false }));
+      if (ev.type === "start" && base) state.forEach(c => c.base = "");
+      if (ev.type === "delta") { if (base) state[ev.i].base += ev.text; else state[ev.i].output += ev.text; }
+      if (ev.type === "end") { if (base) state[ev.i].base = ev.output; else Object.assign(state[ev.i], { output: ev.output, sec: ev.sec, check: ev.check, done: true }); }
+      render();
+    }
+  }
+}
+
+$("go").onclick = async () => {
+  const text = $("src").value.trim(); if (!text || busy) return;
+  busy = true; $("go").disabled = true; $("copy").disabled = true; $("sum").textContent = "書き直しています…";
+  const t = performance.now();
+  try {
+    await run(text, false);
+    if ($("cmp").checked) { $("sum").textContent = "育てる前のモデルでも書き直しています…"; await run(text, true); }
+    const a = state.reduce((s, c) => s + c.input.length, 0), b = state.reduce((s, c) => s + c.output.length, 0);
+    $("sum").textContent = `全体 ${a}字 → ${b}字　${((performance.now() - t) / 1000).toFixed(1)}秒`;
+    $("copy").disabled = false;
+  } catch (e) { $("sum").textContent = "うまく動きませんでした: " + e.message; }
+  busy = false; $("go").disabled = false;
+};
+const setMode = m => { mode = m; $("tabText").setAttribute("aria-pressed", m === "text"); $("tabDiff").setAttribute("aria-pressed", m === "diff"); render(); };
+$("tabText").onclick = () => setMode("text"); $("tabDiff").onclick = () => setMode("diff");
+$("copy").onclick = async () => { await navigator.clipboard.writeText(state.map(c => c.output).join("\n\n")); $("copy").textContent = "コピーしました"; setTimeout(() => $("copy").textContent = "コピー", 1200); };
+fetch("/api/samples").then(r => r.json()).then(list => {
+  const names = { report: "レポート", proposal: "提案資料" };
+  list.forEach((s, i) => { const o = el("option", "", `${names[s.kind] || s.kind} ${i + 1}`); o.value = i; $("sample").append(o); });
+  $("sample").onchange = e => { if (e.target.value !== "") $("src").value = list[e.target.value].text; };
+});
+</script>
+</body>
+</html>
