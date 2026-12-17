@@ -15,14 +15,15 @@ INSTRUCTION = "次の文章を、意味・数字・固有名詞を変えずに�
 WRAP_TAIL = re.compile(r"\n\s*(?:-{3,}|\*{3,})?\s*\n?\s*(?:\*\*|#+\s*)?(?:補足|ポイント|注記|備考|メモ|工夫した点|修正点|解説|※)[^\n]*\n.*\Z", re.S)
 ASK_TAIL = re.compile(r"\n[^\n]*(?:お知らせください|お申し付けください|調整が必要|必要であれば|ご希望があれば)[^\n]*\Z")
 
-def clean(slop):
-    """チャットの返事の部分（前置き・見出し・補足）を落として、本文だけにする。"""
+def clean(slop, keep_head=False):
+    """チャットの返事の部分（前置き・見出し・補足）を落として、本文だけにする。
+    keep_head=True（3周目の doc）では、先頭の小見出しを残す。小見出しも入力の一部だから。"""
     s = slop.strip()
     s = WRAP_TAIL.sub("", s)
     s = ASK_TAIL.sub("", s).strip()
     s = re.sub(r"\n\s*[（(][^（）()\n]*(?:メモ|出典|必要に応じて|加えていません)[^（）()\n]*[）)]\s*\Z", "", s).strip()  # 末尾の断り書き
     lines = s.split("\n")
-    while lines and (re.match(r"^\s*(#+\s|-{3,}\s*$|\*{3,}\s*$)", lines[0]) or not lines[0].strip()
+    while not keep_head and lines and (re.match(r"^\s*(#+\s|-{3,}\s*$|\*{3,}\s*$)", lines[0]) or not lines[0].strip()
                      or re.match(r"^\s*\*\*[^*]{1,40}\*\*\s*$", lines[0]) or re.match(r"^[^。]{0,40}(以下|下記)[^。]{0,30}[：:。]?\s*$", lines[0])):
         lines.pop(0)
     while lines and (not lines[-1].strip() or re.match(r"^\s*(-{3,}|\*{3,})\s*$", lines[-1])):
@@ -42,14 +43,21 @@ def slop_markers(t):
     """AIっぽさの目印がいくつあるか（粗い数え方）。学習データの選別にだけ使う。"""
     return sum(1 for m in MARKERS if re.search(m, t, flags=re.M | re.S))
 
+def register(t):
+    polite = len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)); plain = len(re.findall(r"(?:である|た|る|い|だ)。", t))
+    return "polite" if polite > plain else "plain" if plain > polite else ""
+
 def check(rec, slop):
     h = rec["human"]
-    if rec["kind"] == "identity": return None
+    if rec["kind"] in ("identity", "doc_identity"): return None
     if not slop: return "empty"
     ratio = len(slop) / len(h)
-    tight = rec["kind"] == "tight"  # 2周目。内容と分量を変えずに癖だけ付けた版
+    doc = rec["kind"] == "doc"      # 3周目。文書の形（小見出し、箇条書き、番号付き、短い段落）
+    tight = rec["kind"] == "tight" or doc  # 2周目。内容と分量を変えずに癖だけ付けた版
     if ratio < 0.7: return "too_short"
-    if ratio > (1.5 if tight else MAX_RATIO): return "too_long"
+    if ratio > (1.8 if doc else 1.5 if tight else MAX_RATIO): return "too_long"
+    if doc and register(h) and register(slop) and register(h) != register(slop): return "register_mismatch"  # 文体の変換を覚えさせない
+    if doc: slop = re.sub(r"(?m)^\s*(?:\*\*)?\d+[.．)）]\s*", "", slop)  # 行頭の番号は、余計な数字に数えない
     missing = nums(h) - nums(slop)
     if sum(missing.values()) > 0: return "number_missing_in_input"
     extra = nums(slop) - nums(h)
@@ -57,22 +65,22 @@ def check(rec, slop):
     if difflib.SequenceMatcher(None, h, slop).ratio() > (0.97 if tight else 0.92): return "too_similar"
     if re.search(r"[〇○]{2}|（提案テーマ）|\(提案テーマ\)", slop): return "placeholder"
     # 入力がすでに素直な文章だと「別の言い方 → 別の言い方」になり、写すのが一番楽な正解になってしまう（1本目の学習の失敗）
-    if slop_markers(slop) - slop_markers(h) < MIN_MARKERS: return "not_sloppy_enough"
+    if not doc and slop_markers(slop) - slop_markers(h) < MIN_MARKERS: return "not_sloppy_enough"
     return None
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--show", type=int, default=0); a = ap.parse_args()
-    recs = [json.loads(l) for n in ("pairs_raw.jsonl", "pairs_raw2.jsonl") if (GEN / n).exists() for l in open(GEN / n)]
+    recs = [json.loads(l) for n in ("pairs_raw.jsonl", "pairs_raw2.jsonl", "pairs_raw3.jsonl") if (GEN / n).exists() for l in open(GEN / n)]
     keep, drop = [], []
     for r in recs:
-        slop = clean(r["slop"]) if r["kind"] != "identity" else r["slop"]
+        slop = r["slop"] if r["kind"] in ("identity", "doc_identity") else clean(r["slop"], keep_head=r["kind"] == "doc")
         why = check(r, slop)
         row = {"prompt": INSTRUCTION + "\n\n" + slop, "completion": r["human"], "id": r["id"], "split": r["split"], "kind": r["kind"],
-               "style": r.get("style"), "traits": r.get("traits"), "source": r["source"], "url": r["url"]}
+               "style": r.get("style"), "traits": r.get("traits"), "form": r.get("form"), "source": r["source"], "url": r["url"]}
         (drop if why else keep).append({**row, "why": why, "slop_raw": r["slop"]} if why else row)
     # そのまま返す例は、直す例の1割までに減らす（1本目は3割強あり、入力を写すだけのモデルになった）
-    ident = sorted((k for k in keep if k["kind"] == "identity"), key=lambda k: k["id"])
-    fix = [k for k in keep if k["kind"] != "identity"]
+    ident = sorted((k for k in keep if k["kind"] in ("identity", "doc_identity")), key=lambda k: (k["kind"] != "doc_identity", k["id"]))  # 短い文の例を先に残す
+    fix = [k for k in keep if k["kind"] not in ("identity", "doc_identity")]
     cap = len(fix) // 10
     drop += [{**k, "why": "identity_capped", "slop_raw": ""} for k in ident[cap:]]
     keep = fix + ident[:cap]
@@ -87,5 +95,5 @@ if __name__ == "__main__":
     print("keep by split:", dict(c(r["split"] for r in keep)), "| by kind:", dict(c(r["kind"] for r in keep)))
     print("drop reasons:", dict(c(r["why"] for r in drop)), "| drop by kind:", dict(c(r["kind"] for r in drop)))
     rnd = random.Random(1)
-    for r in rnd.sample([k for k in keep if k["kind"] != "identity"], min(a.show, len(keep))):
+    for r in rnd.sample([k for k in keep if k["kind"] == "doc"] or keep, min(a.show, len(keep))):
         print("\n---", r["kind"], r.get("style") or r.get("traits")); print("[in ]", r["prompt"].split("\n\n", 1)[1]); print("[out]", r["completion"])

@@ -38,12 +38,31 @@ def keep_as_is(b):
     - AIの返事の前置きや補足（「以下、約500字の報告文です。」「※…書き換えてください」）。文書の本文ではなく、
       渡すと白書ふうの作り話を書いてしまう（experiments/06_real_ai）。"""
     if META.match(b): return True
-    return "\n" not in b and (bool(re.match(r"^\s*(#{1,6}\s|-{3,}\s*$|[■◆●【])", b)) or (len(b) < 30 and "。" not in b))
+    return "\n" not in b and (bool(re.match(r"^\s*(#{1,6}\s|-{3,}\s*$|[■◆●【])", b)) or bool(LABEL.match(b)) or (len(b) < 30 and "。" not in b))
 
+LABEL = re.compile(r"^\s*(?:\*\*[^*\n]{1,40}\*\*[:：]?|#{1,6}\s[^\n]{1,60}|[■◆●▼][^\n。]{1,40}|【[^】\n]{1,40}】|\d+[.．)）]\s*[^\n。]{1,30})\s*$")
 def chunks(text):
     """空行で区切る。学習データの入力は1段落ぶんなので、段落をまとめずに1つずつ渡す。
-    （500字までまとめて渡していたときは、実際のAIの文章で、複数の段落を1つに要約してしまった。experiments/06_real_ai）"""
-    return [b.strip("\n") for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
+    （500字までまとめて渡していたときは、実際のAIの文章で、複数の段落を1つに要約してしまった。experiments/06_real_ai）
+    「小見出しの行＋本文」のかたまりは、小見出しを切り離す。一緒に渡すと、小見出しを消したり残したりして、そろわなかった。"""
+    out = []
+    for b in (b.strip("\n") for b in re.split(r"\n\s*\n", text.strip()) if b.strip()):
+        first, _, rest = b.partition("\n")
+        if rest.strip() and LABEL.match(first) and not META.match(b): out += [first, rest.strip("\n")]
+        else: out.append(b)
+    return out
+
+def plain_label(c):
+    """そのまま返すかたまりの飾りを外す。小見出しの太字だけ取る（補足などはそのまま）。"""
+    return re.sub(r"^(\s*)\*\*([^*\n]+)\*\*([:：]?\s*)$", r"\1\2\3", c) if "\n" not in c else c
+
+def foreign(src, dst):
+    """日本語の文字コード（CP932）に無い漢字が、書き直しで新しく出てきたか。中国語が混ざった例があったため。"""
+    for ch in set(dst) - set(src):
+        if "\u4e00" <= ch <= "\u9fff":
+            try: ch.encode("cp932")
+            except UnicodeEncodeError: return True
+    return False
 
 def norm(t): return unicodedata.normalize("NFKC", t)
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
@@ -91,13 +110,18 @@ def rewrite(req: Req):
         with lock:  # 同時には1件だけ
             for i, c in enumerate(parts):
                 t, out = time.time(), ""
-                for piece in ([c] if keep_as_is(c) else stream(c, not req.base)):
+                for piece in ([plain_label(c)] if keep_as_is(c) else stream(c, not req.base)):
                     out += piece
                     yield json.dumps({"type": "delta", "i": i, "text": piece}, ensure_ascii=False) + "\n"
                 out = out.strip()
-                grew = len(out) > 1.4 * len(c) + 20  # 学習では入力より長くなる例はほぼ無い。膨らんだら作り話を疑い、元の文を残す
-                if grew: out = c
-                yield json.dumps({"type": "end", "i": i, "output": out, "sec": round(time.time() - t, 1), "check": {**check(c, out), "kept": grew}}, ensure_ascii=False) + "\n"
+                # 育てたモデルの出力が怪しいときは、元の文を残す。学習では、入力より長くなる例も文体が変わる例もほぼ無い
+                why = ""
+                if not req.base and not keep_as_is(c):
+                    if len(out) > 1.4 * len(c) + 20: why = "書き直しで内容が増えた"
+                    elif foreign(c, out): why = "日本語にない文字が混ざった"
+                    elif register(c) and register(out) and register(c) != register(out): why = f"文体が変わった（{register(c)} → {register(out)}）"
+                if why: out = c
+                yield json.dumps({"type": "end", "i": i, "output": out, "sec": round(time.time() - t, 1), "check": {**check(c, out), "kept": why}}, ensure_ascii=False) + "\n"
         yield json.dumps({"type": "done"}) + "\n"
     return StreamingResponse(gen(), media_type="application/x-ndjson")
 

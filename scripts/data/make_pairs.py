@@ -10,6 +10,7 @@
 - 出力: data/generated/pairs_raw.jsonl（1行1組、捨てる前の全件）。git 管理外。
 - --tight を付けると2周目。1周目で学習に残らなかった段落に、内容と分量を変えずに癖だけ付けた版（tight）を作り、
   data/generated/pairs_raw2.jsonl に書く。1周目の入力は正解の約1.7倍の長さがあり、モデルが「削る」ことを覚えたため。
+- --doc を付けると3周目。文書の形（小見出し＋本文、箇条書き、番号付きの項目、短い段落）にしたAI版を作り、pairs_raw3.jsonl に書く。
 - 種類: natural = メモから自由に書かせる / traits = 癖を指定して全体を書き直させる / identity = 人間の文章のまま（API不要）
 """
 import argparse, hashlib, json, pathlib, random, re, threading, time
@@ -66,6 +67,56 @@ def make_tight(row, models):
     return {"id": i + "-t", "split": split_of(row["url"]), "source": row["source"], "url": row["url"], "human": row["text"],
             "kind": "tight", "traits": traits, "cost": c, "model": model, "slop": slop}
 
+# 3周目: 文書の形。実際のAIの文章は、小見出し・番号付きの項目・短い段落でできているが、1〜2周目の入力は地の文の1段落だけだった。
+DOC_SYS = (
+    "渡された日本語の段落を、生成AIが書いた文書（レポート、提案資料、報告文）の一部のような形に書き直してください。"
+    "本文の分量は元の段落とほぼ同じにし、元の長さの1.3倍を超えないでください。内容を増やさず、減らさず、形と言い回しだけを変えます。"
+    "事実・数字・固有名詞・年月は一切変えず、新しい事実も足さないでください。前置きや補足は書かず、書き直したものだけを出力してください。"
+)
+DOC_FORMS = {
+    "label_num": "1行目に「**{n}. 小見出し**」の形で、内容を4〜12字で表す太字の小見出しを置く。2行目から本文を地の文で書く。",
+    "label_sq": "1行目に「{mark}小見出し」の形で、内容を4〜12字で表す小見出しを置く。2行目から本文を地の文で書く。",
+    "label_head": "1行目に「{hash} 小見出し」の形で、内容を4〜12字で表すMarkdownの見出しを置く。空行をはさんで、本文を地の文で書く。",
+    "label_inline": "「**小見出し**：本文」の形で、内容を4〜12字で表す太字の小見出しとコロンに続けて、同じ行から本文を書く。",
+    "bullets": "1行目に内容を一言で表す導入の文を置き、そのあと内容を2〜4項目の箇条書きにする。各項目は「- **ラベル**：説明」の形にする。",
+    "numbered": "内容を2〜4項目の番号付きリスト（1. 2. 3.）にする。各項目は1〜2文で書く。",
+    "plain": "小見出しや箇条書きは使わず、地の文のまま書く。",
+}
+# 小見出しはアプリが切り離すので少なめ。本文だけの短い段落（plain）を多くする
+DOC_WEIGHTS = {"label_num": 1, "label_sq": 1, "label_head": 0, "label_inline": 2, "bullets": 3, "numbered": 2, "plain": 7}
+SENT = re.compile(r"[^。]+。")
+
+def doc_target(row):
+    """正解にする文章。4割は、段落のうち連続した1〜2文（60〜170字）だけを使う。実際の文書の段落は短いため。"""
+    text = row["text"]; rnd = random.Random(pid(text) + "doc")
+    sents = SENT.findall(text)
+    if rnd.random() < 0.5 and "".join(sents) == text and len(sents) >= 3:
+        k = rnd.choice([1, 2, 2]); i = rnd.randrange(0, len(sents) - k + 1)
+        cut = "".join(sents[i:i + k])
+        if 50 <= len(cut) <= 170 and not re.match(r"(また|さらに|しかし|このため|その|これ|この|一方|なお|具体的には|そこで|加えて)", cut): return cut
+    return text
+
+def make_doc(row, models):
+    human = doc_target(row); i = pid(row["text"]); rnd = random.Random(i + "docform")
+    if len(human) < len(row["text"]) and rnd.random() < 0.25:  # 短い文をそのまま返す例（API不要）
+        return {"id": i + "-d", "split": split_of(row["url"]), "source": row["source"], "url": row["url"], "human": human,
+                "kind": "doc_identity", "cost": 0, "model": None, "slop": human}
+    form = rnd.choices(list(DOC_FORMS), [DOC_WEIGHTS[k] for k in DOC_FORMS])[0]
+    if len(human) < 90 and form in ("bullets", "numbered"): form = "label_num"
+    shape = DOC_FORMS[form].format(n=rnd.randint(1, 5), mark=rnd.choice(["■", "■ ", "【", "◆", "●"]), hash=rnd.choice(["##", "###"]))
+    if "【" in shape: shape = shape.replace("【小見出し", "【小見出し】")
+    traits = []
+    for t in rnd.choices(["contrast", "stock_phrases", "metaphor", "hype", "dash", "closing"], [3, 3, 3, 3, 1, 1], k=rnd.choice([0, 1, 1, 2])):
+        if t not in traits: traits.append(t)
+    model = rnd.choice(models)
+    user = (f"文体は{register(human)}のままにしてください。\n形: {shape}\n"
+            + ("言い回しには次の癖を持たせてください。\n" + "\n".join("- " + TRAITS[t] for t in traits) + "\n" if traits else "言い回しは、生成AIが書くような、少し整いすぎた書き方にしてください。\n")
+            + ("絵文字を1つ、小見出しか文末に入れてください。\n" if rnd.random() < 0.08 else "")
+            + "\n段落:\n" + human)
+    slop, c = ask(model, DOC_SYS, user)
+    return {"id": i + "-d", "split": split_of(row["url"]), "source": row["source"], "url": row["url"], "human": human,
+            "kind": "doc", "form": form, "traits": traits, "cost": c, "model": model, "slop": slop}
+
 def register(text):
     """元の段落の文体。AI版も同じ文体で書かせて、文体の変換を覚えさせないようにする。"""
     polite = len(re.findall(r"(?:ます|です|ました|でした|ません)。", text))
@@ -120,6 +171,7 @@ if __name__ == "__main__":
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--models", default="glm-5.3-flash")
     ap.add_argument("--tight", action="store_true")
+    ap.add_argument("--doc", action="store_true")
     a = ap.parse_args()
     models = a.models.split(",")
     rows = [json.loads(l) for l in open(SRC)]
@@ -132,6 +184,12 @@ if __name__ == "__main__":
         OUT = gen / "pairs_raw2.jsonl"
         make = make_tight
         pid_out = lambda t: pid(t) + "-t"
+    elif a.doc:
+        # です・ます調の段落を優先する（実際のAIの文章は、です・ます調が多い）
+        rows.sort(key=lambda r: register(r["text"]) != "です・ます調")
+        OUT = OUT.parent / "pairs_raw3.jsonl"
+        make = make_doc
+        pid_out = lambda t: pid(t) + "-d"
     else:
         pid_out = pid
     done = {json.loads(l)["id"] for l in open(OUT)} if OUT.exists() else set()
