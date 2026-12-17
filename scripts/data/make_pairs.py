@@ -86,14 +86,18 @@ DOC_FORMS = {
 DOC_WEIGHTS = {"label_num": 1, "label_sq": 1, "label_head": 0, "label_inline": 2, "bullets": 3, "numbered": 2, "plain": 7}
 SENT = re.compile(r"[^。]+。")
 
+CONJ = re.compile(r"(また|さらに|しかし|このため|その|これ|この|一方|なお|具体的には|そこで|加えて|こう|同|当該|例えば|ただし|特に)")
 def doc_target(row):
-    """正解にする文章。4割は、段落のうち連続した1〜2文（60〜170字）だけを使う。実際の文書の段落は短いため。"""
+    """正解にする文章。6割は、段落のうち連続した1〜2文（40〜170字）だけを使う。実際の文書の段落は短いため。
+    前の文を受ける言葉（また、この、など）で始まる切り方は避ける。"""
     text = row["text"]; rnd = random.Random(pid(text) + "doc")
     sents = SENT.findall(text)
-    if rnd.random() < 0.5 and "".join(sents) == text and len(sents) >= 3:
-        k = rnd.choice([1, 2, 2]); i = rnd.randrange(0, len(sents) - k + 1)
-        cut = "".join(sents[i:i + k])
-        if 50 <= len(cut) <= 170 and not re.match(r"(また|さらに|しかし|このため|その|これ|この|一方|なお|具体的には|そこで|加えて)", cut): return cut
+    if rnd.random() < 0.6 and "".join(sents) == text and len(sents) >= 2:
+        cands = [(i, k) for k in (1, 2) for i in range(len(sents) - k + 1) if k < len(sents)]
+        rnd.shuffle(cands)
+        for i, k in cands:
+            cut = "".join(sents[i:i + k])
+            if 40 <= len(cut) <= 170 and not CONJ.match(cut): return cut
     return text
 
 def make_doc(row, models):

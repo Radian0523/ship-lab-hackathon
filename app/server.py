@@ -127,8 +127,13 @@ def rewrite(req: Req):
 
 @app.get("/api/samples")
 def samples():
-    p = ROOT / "experiments/01_base_check/samples.jsonl"
-    return [json.loads(l) for l in open(p)] if p.exists() else []
+    """例文。自作の短い例と、AIに普通に頼んで書かせた文書（experiments/06_real_ai）から数本。"""
+    p, q = ROOT / "experiments/01_base_check/samples.jsonl", ROOT / "experiments/06_real_ai/inputs.jsonl"
+    out = [json.loads(l) for l in open(p)] if p.exists() else []
+    pick = {"ai12": "障害報告（文書まるごと）", "ai07": "提案資料（文書まるごと）", "ai14": "成果報告（文書まるごと）", "ai20": "説明文（文書まるごと）"}
+    if q.exists():
+        out += [{"id": r["id"], "kind": pick[r["id"]], "text": r["text"]} for r in map(json.loads, open(q)) if r["id"] in pick]
+    return out
 
 @app.get("/")
 def index(): return FileResponse(ROOT / "app/static/index.html")
