@@ -1,41 +1,70 @@
-# ship-lab-hackathon
+# AIっぽさを消す（仮）
 
-[【第2回】ShipLabHackathon](https://www.craftstadium.com/hackathon/shiplabhackathon-2026-12)（2026-12-14〜12-21, オンライン）への個人参加用リポジトリ。
+AIが書いた日本語の文章を、人が書いたように読める文章に書き直す道具。Adaption で育てた小型モデル（Qwen3.5-4B + LoRA）が、手元のパソコンの中だけで動く。
 
-## スケジュール
+[【第2回】ShipLabHackathon](https://www.craftstadium.com/hackathon/shiplabhackathon-2026-12)（2026-12-14〜12-21、テーマ「2026」）への個人参加作品。
 
-| 日時 | 内容 |
-| --- | --- |
-| 12/14 (月) 18:00 | 参加申込締切 |
-| 12/14 (月) 20:00 | キックオフ（テーマ発表） |
-| 12/21 (月) 18:00 | 成果物提出締切 |
-| 12/21 (月) 20:00–22:00 | デモデイ（1チーム3分 + 質疑） |
+## 何をするか
 
-## 提出物
+レポートや提案資料を貼って「書き直す」を押すと、太字と箇条書きの乱用、決まり文句（「単なるAではなくB」「鍵となるのは」）、大げさな修飾、中身のない締めの一文を取り除いた文章が出る。
 
-チーム名 / 氏名 / 作品名 / キャッチコピー / ソースコード（Git） / デモ動画（30–90秒, YouTube）
+- **外に送らない。** 提案資料のような社外秘の文章も、手元のモデルだけで処理する。
+- **どこを変えたかが見える。** 消した部分と足した部分を色で示す。
+- **数字と固有名詞を見張る。** 書き直しで数字や固有名詞らしい語が消えたら、注意を出す。
 
-## ドキュメント
+テーマ「2026」とのつながり: 2026年は、読む文章の多くがAI製になった年。AIっぽさが読みにくさとして問題になり、プロンプトで注意しても直りきらない。
 
-- [docs/hackathon/](docs/hackathon/) — ハッカソン情報のスナップショット
-- [docs/research/artifact-learning/](docs/research/artifact-learning/) — プロダクト案（Artifact Critic）の研究ノート
-- [docs/ideas.md](docs/ideas.md) — テーマとの対応表・判定基準
-- [docs/tools/adaption.md](docs/tools/adaption.md) — Adaption の使い方まとめ
+読みやすくするための道具で、AI検出を逃れることは目的にしていない。
 
-## セットアップ
+## 結果
 
-```bash
-cp .env.example .env   # ADAPTION_API_KEY を設定
-uv run scripts/adaption_smoke.py   # 疎通確認（クレジットは使わない）
-```
+学習に使っていない段落100件（白書の段落をAI風に書き換えたもの）を書き直させた結果。詳しくは [experiments/04_training/RESULTS.md](experiments/04_training/RESULTS.md)。
 
-Claude Code では公式 Adaption プラグインが有効になる（`.claude/settings.json`）。初回は `/mcp` から Adaption を Authenticate。
+| | 直さずに返した | 数字が消えた | 文体が変わった | AIっぽさの目印（1件あたり、入力は2.7） |
+| --- | --- | --- | --- | --- |
+| 育てる前の Qwen3.5-4B | 2 | 12 | 38 | 1.9 |
+| 育てたモデル（5本目） | 0 | 5 | 1 | 0.1 |
 
-## プロダクト
+人間が書いた文20件を渡すと、育てたモデルは19件をそのまま返した（育てる前は0件）。
 
-（テーマ発表後に記載）
+実際にAIが書いた文章（レポート、提案資料、報告文など22本、平均788字）でも試した。詳しくは [experiments/06_real_ai/RESULTS.md](experiments/06_real_ai/RESULTS.md)。
 
-## 動かし方（書き直しアプリ）
+| | 数字が増えた文章 | 文体が変わった文章 | 太字 | 箇条書きの行 |
+| --- | --- | --- | --- | --- |
+| 直す前 | – | – | 65 | 42 |
+| 育てる前の Qwen3.5-4B | 3 | 4 | 26 | 9 |
+| 大きいモデル（glm-5.3-flash）＋注意書き | 0 | 0 | 0 | 0 |
+| 育てたモデル | 0 | 0 | 27 | 22 |
+
+本文の段落は、数字を足さず文体も変えずに直せた。一方、太字の小見出しや番号付きの項目は直しきれず、この点は外部の大きいモデルに及ばない。学習データが白書の地の文だけで、文書の形をした例が入っていないためである。
+
+## しくみ
+
+| 段階 | 内容 | 場所 |
+| --- | --- | --- |
+| 手本を集める | 総務省・環境省の白書（2022年より前の版）から、人間が書いた段落を約6,700取り出す | `scripts/data/fetch_whitepapers.py` |
+| AI版を作る | 各段落を、Adaption の推論API（`glm-5.3-flash`）でAIっぽい文章に書き換える | `scripts/data/make_pairs.py` |
+| 検査して分ける | 数字の一致、長さの比、似すぎなどを機械的に確かめ、学習用3,383件と評価用306件に分ける | `scripts/data/build_dataset.py` |
+| 育てる | 「AI版 → 人間の段落」を Adaption AutoScientist で学習（Qwen3.5-4B、LoRA） | `scripts/train/adaption_run.py` |
+| 評価する | 手元で推論し、丸写し・数字の抜け・文体の変化・目印の数を数える | `experiments/05_eval/` |
+| 実際のAIの文章で試す | AIに普通に書かせた22本で、育てる前のモデル・大きいモデルと比べる | `experiments/06_real_ai/` |
+| 使う | ローカルのWebアプリ。段落ごとに書き直し、差分と注意を出す | `app/` |
+
+学習は5本流した。わかったこと:
+
+- 1周目のAI版は、手本の約1.7倍の長さがあった。これで育てると、モデルは内容を4割削ることを覚えた。長さを変えずに癖だけ付けたAI版を作り足して直した。
+- AutoScientist に設定を任せると、行数が増えるほど弱い設定が選ばれ、入力をそのまま返すモデルになった。設定を固定して解決した。
+- Adaption の勝率（0.12〜0.30）は、この課題では手元の評価と一致しなかった。
+
+## 限界
+
+- 手本が白書の地の文だけなので、文体が官公庁の報告書に寄る。太字の小見出しや番号付きの項目のような、文書の形は直しきれない。
+- AIの返事の前置きや補足（「以下、報告文です」「※…書き換えてください」）は、モデルに渡すと作り話を書くので、アプリがそのまま返す。
+- 100件中5件で数字が消える。注意は出すが、書き直しの結果は読んで確かめる必要がある。
+- 内容を削りすぎる、言い回しが少し変わる、といった例が残っている。
+- 動作を確かめたのは Apple Silicon の Mac だけ。
+
+## 動かし方
 
 ```bash
 uv run app/server.py
@@ -45,5 +74,21 @@ uv run app/server.py
 
 - 必要なもの: Apple Silicon の Mac（メモリ16GB以上を想定）、[uv](https://docs.astral.sh/uv/)。初回は `Qwen/Qwen3.5-4B`（約8GB）を取りに行く。
 - 育てたアダプターは `checkpoints/run5/` に置く（git には入れていない）。別の場所を使うときは `ADAPTER=checkpoints/別の名前 uv run app/server.py`。
-- 「変えたところ」で、消した部分と足した部分が見られる。数字や固有名詞らしい語が消えたときは、注意を出す。
+- 「変えたところ」で、消した部分と足した部分が見られる。数字や固有名詞らしい語が消えたとき、文体が変わったとき、大きく短くなったときは、注意を出す。
 - 「育てる前のモデルとも比べる」で、同じ文章を元のモデルにも書き直させて並べる。
+
+## 出典とライセンス
+
+- 学習データの手本: 総務省「情報通信白書」（令和元年〜3年版） https://www.soumu.go.jp/johotsusintokei/whitepaper/ 、環境省「環境白書・循環型社会白書・生物多様性白書」（令和元年〜3年版） https://www.env.go.jp/policy/hakusyo/ 。どちらも公共データ利用規約（第1.0版）。学習データは、これらを加工して作成した。データ本体はこのリポジトリに入れていない。詳しくは [docs/data.md](docs/data.md)。
+- 元のモデル: [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
+- 学習とAI版の生成: [Adaption](https://adaptionlabs.ai/)（AutoScientist、推論API）
+- 評価の一部に [yomiyasu](https://github.com/nanaism/yomiyasu)（MIT）の検査スクリプトを使った。
+- コードは、ハッカソンの期間中に Claude Code を使って書いた。
+
+## ドキュメント
+
+- [docs/plan.md](docs/plan.md) — 計画
+- [docs/data.md](docs/data.md) — 学習データの作り方と出典
+- [docs/tools/adaption.md](docs/tools/adaption.md) — Adaption の使い方まとめ
+- [docs/hackathon/](docs/hackathon/) — ハッカソン情報のスナップショット
+- `experiments/` — 試行の記録（各フォルダの RESULTS.md）

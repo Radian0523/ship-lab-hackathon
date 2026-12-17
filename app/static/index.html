@@ -98,6 +98,9 @@ function render() {
       if (k.lost_numbers.length) w.push("消えた数字: " + k.lost_numbers.join("、"));
       if (k.new_numbers.length) w.push("増えた数字: " + k.new_numbers.join("、"));
       if (k.lost_names.length) w.push("消えた語: " + k.lost_names.join("、"));
+      if (k.register) w.push("文体が変わった: " + k.register);
+      if (k.kept) w.push("書き直しで内容が増えたので、元の文を残した");
+      if (k.shrunk) w.push("4割以上短くなった（内容が抜けていないか）");
       if (w.length) box.append(el("div", "warn", "確認してください — " + w.join("　")));
     }
     if (c.base != null) { const b = el("div", "base"); b.append(el("b", "", "育てる前のモデル"), el("p", "text", c.base || "…")); box.append(b); }

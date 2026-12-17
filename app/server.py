@@ -22,7 +22,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 BASE = "Qwen/Qwen3.5-4B"
 ADAPTER = str(ROOT / os.environ.get("ADAPTER", "checkpoints/run5"))
 INSTRUCTION = "次の文章を、意味・数字・固有名詞を変えずに、人が書いたような自然で簡潔な日本語に書き直してください。書き直した文章だけを出力してください。"
-MAX_CHUNK = 500  # 学習データの入力は1段落ぶん（おおよそ150〜700字）。それに近い大きさに区切って渡す
 
 tok = AutoTokenizer.from_pretrained(BASE)
 dev = "mps" if torch.backends.mps.is_available() else "cpu"
@@ -32,29 +31,36 @@ model = PeftModel.from_pretrained(AutoModelForImageTextToText.from_pretrained(BA
 lock = threading.Lock()
 print("準備ができました", flush=True)
 
+META = re.compile(r"^\s*(?:※|[（(]?(?:補足|注)[）):：]|\*\*[^*\n]*(?:補足|ポイント|調整|注意)[^*\n]*\*\*|以下[、は]?[^。\n]{0,40}(?:です|ます)。\s*$)")
+def keep_as_is(b):
+    """モデルに渡さず、そのまま返すかたまり。
+    - 見出しや区切り線のような1行だけのもの。
+    - AIの返事の前置きや補足（「以下、約500字の報告文です。」「※…書き換えてください」）。文書の本文ではなく、
+      渡すと白書ふうの作り話を書いてしまう（experiments/06_real_ai）。"""
+    if META.match(b): return True
+    return "\n" not in b and (bool(re.match(r"^\s*(#{1,6}\s|-{3,}\s*$|[■◆●【])", b)) or (len(b) < 30 and "。" not in b))
+
 def chunks(text):
-    """空行で区切り、短いかたまりは次とまとめる。見出しは次の段落に付ける。"""
-    blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
-    out, cur = [], ""
-    for b in blocks:
-        heading = bool(re.match(r"^\s*#{1,6}\s", b)) and "\n" not in b
-        if cur and (heading or len(cur) + len(b) > MAX_CHUNK) and not re.match(r"^\s*#{1,6}\s[^\n]*$", cur):
-            out.append(cur); cur = b
-        else:
-            cur = (cur + "\n\n" + b) if cur else b
-    if cur: out.append(cur)
-    return out
+    """空行で区切る。学習データの入力は1段落ぶんなので、段落をまとめずに1つずつ渡す。
+    （500字までまとめて渡していたときは、実際のAIの文章で、複数の段落を1つに要約してしまった。experiments/06_real_ai）"""
+    return [b.strip("\n") for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
 
 def norm(t): return unicodedata.normalize("NFKC", t)
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
 NAME = re.compile(r"[A-Za-z][A-Za-z0-9+\-.]{1,}|[ァ-ヴー]{4,}|「[^」]{2,20}」|『[^』]{2,30}』")
+def register(t):
+    polite = len(re.findall(r"(?:ます|です|ました|でした|ません)。", t)); plain = len(re.findall(r"(?:である|た|る|い|だ)。", t))
+    return "です・ます調" if polite > plain else "である調" if plain > polite else ""
+
 def check(src, dst):
     """数字と固有名詞らしい語が、書き直しで消えたり増えたりしていないかを見る（粗い見張り）。"""
     s, d = norm(src), norm(dst)
     ns, nd = [x.replace(",", "") for x in NUM.findall(s)], [x.replace(",", "") for x in NUM.findall(d)]
     names = [w for w in dict.fromkeys(NAME.findall(s)) if w.strip("「」『』") not in d]
     return {"lost_numbers": [x for x in dict.fromkeys(ns) if x not in nd],
-            "new_numbers": [x for x in dict.fromkeys(nd) if x not in ns], "lost_names": names}
+            "new_numbers": [x for x in dict.fromkeys(nd) if x not in ns], "lost_names": names,
+            "register": f"{register(src)} → {register(dst)}" if register(src) and register(dst) and register(src) != register(dst) else "",
+            "shrunk": len(dst) < 0.6 * len(src)}
 
 def stream(chunk, use_adapter):
     msgs = [{"role": "user", "content": INSTRUCTION + "\n\n" + chunk}]
@@ -85,11 +91,13 @@ def rewrite(req: Req):
         with lock:  # 同時には1件だけ
             for i, c in enumerate(parts):
                 t, out = time.time(), ""
-                for piece in stream(c, not req.base):
+                for piece in ([c] if keep_as_is(c) else stream(c, not req.base)):
                     out += piece
                     yield json.dumps({"type": "delta", "i": i, "text": piece}, ensure_ascii=False) + "\n"
                 out = out.strip()
-                yield json.dumps({"type": "end", "i": i, "output": out, "sec": round(time.time() - t, 1), "check": check(c, out)}, ensure_ascii=False) + "\n"
+                grew = len(out) > 1.4 * len(c) + 20  # 学習では入力より長くなる例はほぼ無い。膨らんだら作り話を疑い、元の文を残す
+                if grew: out = c
+                yield json.dumps({"type": "end", "i": i, "output": out, "sec": round(time.time() - t, 1), "check": {**check(c, out), "kept": grew}}, ensure_ascii=False) + "\n"
         yield json.dumps({"type": "done"}) + "\n"
     return StreamingResponse(gen(), media_type="application/x-ndjson")
 
