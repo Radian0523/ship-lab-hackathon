@@ -31,7 +31,7 @@ from peft import PeftModel
 BASE = "Qwen/Qwen3.5-4B"
 tok = AutoTokenizer.from_pretrained(BASE)
 model = AutoModelForImageTextToText.from_pretrained(BASE, dtype=torch.float16).to("mps")
-model = PeftModel.from_pretrained(model, "このリポジトリの名前").eval()
+model = PeftModel.from_pretrained(model, "radian0523/nonslop-qwen3.5-4b-lora").eval()
 
 INSTRUCTION = "次の文章を、意味・数字・固有名詞を変えずに、人が書いたような自然で簡潔な日本語に書き直してください。書き直した文章だけを出力してください。"
 msgs = [{"role": "user", "content": INSTRUCTION + "\n\n" + "（1段落ぶんの文章）"}]

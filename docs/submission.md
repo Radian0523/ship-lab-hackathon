@@ -10,6 +10,7 @@
 | 作品名 | ノンスロップ |
 | キャッチコピー | AI slop を、手元で落とす。 |
 | ソースコード（Git） | https://github.com/Radian0523/ship-lab-hackathon（12/18 に公開。PR #5〜#8 を main にマージすること） |
+| 育てたモデル（提出欄にはないが、動画と発表で見せる） | https://huggingface.co/radian0523/nonslop-qwen3.5-4b-lora（12/18 に公開） |
 | デモ動画（30〜90秒、YouTube） | 未撮影（下の台本） |
 
 ## 作品名とキャッチコピー

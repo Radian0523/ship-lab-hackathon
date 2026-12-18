@@ -76,15 +76,17 @@ uv run app/server.py
 
 `http://localhost:8765` を開き、文章を貼って「書き直す」を押す。文章は外に送らない。
 
-- 必要なもの: Apple Silicon の Mac（メモリ16GB以上を想定）、[uv](https://docs.astral.sh/uv/)。初回は `Qwen/Qwen3.5-4B`（約8GB）を取りに行く。
-- 育てたアダプターは `checkpoints/run5/` に置く（git には入れていない）。別の場所を使うときは `ADAPTER=checkpoints/別の名前 uv run app/server.py`。
+- 必要なもの: Apple Silicon の Mac（メモリ16GB以上を想定）、[uv](https://docs.astral.sh/uv/)。
+- 初回は、元のモデル `Qwen/Qwen3.5-4B`（約8GB）と、育てたアダプター（約340MB）を Hugging Face から自動で取りに行く。そのあとは通信なしで動く。
+- 育てたアダプターは [radian0523/nonslop-qwen3.5-4b-lora](https://huggingface.co/radian0523/nonslop-qwen3.5-4b-lora) で配っている。手元のフォルダを使うときは `ADAPTER=checkpoints/別の名前 uv run app/server.py`。
 - 「変えたところ」で、消した部分と足した部分が見られる。数字や固有名詞らしい語が消えたとき、文体が変わったとき、大きく短くなったときは、注意を出す。
 - 「育てる前のモデルとも比べる」で、同じ文章を元のモデルにも書き直させて並べる。
 
 ## 出典とライセンス
 
 - 学習データの手本: 総務省「情報通信白書」（令和元年〜3年版） https://www.soumu.go.jp/johotsusintokei/whitepaper/ 、環境省「環境白書・循環型社会白書・生物多様性白書」（令和元年〜3年版） https://www.env.go.jp/policy/hakusyo/ 。どちらも公共データ利用規約（第1.0版）。学習データは、これらを加工して作成した。データ本体はこのリポジトリに入れていない。詳しくは [docs/data.md](docs/data.md)。
-- 元のモデル: [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
+- 元のモデル: [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)（Apache-2.0）
+- 育てたアダプター: [radian0523/nonslop-qwen3.5-4b-lora](https://huggingface.co/radian0523/nonslop-qwen3.5-4b-lora)（Apache-2.0）
 - 学習とAI版の生成: [Adaption](https://adaptionlabs.ai/)（AutoScientist、推論API）
 - 評価の一部に [yomiyasu](https://github.com/nanaism/yomiyasu)（MIT）の検査スクリプトを使った。
 - コードは、ハッカソンの期間中に Claude Code を使って書いた。
