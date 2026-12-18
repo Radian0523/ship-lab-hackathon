@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ノンスロップ デモ動画の台</title>
+<!-- デモ動画を撮るための画面。実物のアプリ（localhost:8765）を枠の中に映し、字幕・題名・図を重ねる。scripts/demo/record.py が操作する。 -->
+<style>
+  :root { --ink:#1c1b19; --sub:#6b6862; --line:#d9d5cc; --bg:#f6f4ef; --paper:#fffefb; --del:#b3261e; --ins:#1d6b3a; --mark:#f4d35e; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; width:1920px; height:1080px; overflow:hidden; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Yu Gothic",sans-serif; }
+  .scene { position:absolute; left:0; top:0; width:1920px; height:950px; opacity:0; transition:opacity .35s; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .scene.on { opacity:1; }
+  #cap { position:absolute; left:0; top:950px; width:1920px; height:130px; background:var(--ink); color:var(--paper); display:flex; align-items:center; justify-content:center; font-size:42px; font-weight:600; letter-spacing:.02em; text-align:center; padding:0 60px; }
+  #cap span { transition:opacity .25s; }
+
+  /* 文章を大きく映す場面 */
+  #before, #after { justify-content:flex-start; padding-top:44px; }
+  .sheet { width:1380px; background:var(--paper); border:1px solid var(--line); padding:44px 60px; font-size:32px; line-height:1.9; white-space:pre-wrap; }
+  .tag { width:1380px; font-size:26px; color:var(--sub); margin-bottom:14px; font-weight:600; }
+  .m { background:transparent; transition:background .3s; border-radius:2px; }
+  .m.hit { background:var(--mark); }
+
+  /* 題名 */
+  .title h1 { font-size:150px; margin:0; font-weight:700; letter-spacing:.04em; }
+  .title p { font-size:54px; margin:28px 0 0; }
+  .title small { font-size:30px; color:var(--sub); margin-top:44px; }
+
+  /* アプリ */
+  #app { align-items:flex-start; justify-content:flex-start; }
+  #app iframe { width:1280px; height:634px; border:0; transform:scale(1.5); transform-origin:0 0; background:var(--bg); }
+
+  /* 育て方 */
+  .how { gap:34px; }
+  .row { display:flex; align-items:center; gap:30px; opacity:0; transition:opacity .4s; }
+  .row.on { opacity:1; }
+  .box { width:520px; border:2px solid var(--ink); background:var(--paper); padding:24px 30px; font-size:30px; line-height:1.6; }
+  .box b { display:block; font-size:36px; }
+  .box.ai { border-style:dashed; }
+  .arrow { width:330px; text-align:center; font-size:26px; color:var(--sub); line-height:1.5; }
+  .arrow i { display:block; font-style:normal; font-size:60px; color:var(--ink); line-height:1; }
+  .how h2 { font-size:40px; margin:0 0 10px; font-weight:600; }
+  .note { font-size:30px; color:var(--ink); }
+
+  /* 結果 */
+  table { border-collapse:collapse; font-size:38px; }
+  th { font-size:26px; color:var(--sub); font-weight:600; padding:6px 40px 14px; text-align:right; }
+  th:first-child, td:first-child { text-align:left; padding-left:0; }
+  td { padding:22px 40px; border-top:1px solid var(--line); text-align:right; }
+  td.n { font-size:64px; font-weight:700; font-variant-numeric:tabular-nums; }
+  td.old { color:var(--sub); font-weight:400; }
+  td small { font-size:26px; color:var(--sub); font-weight:400; }
+  .foot { font-size:27px; color:var(--sub); margin-top:36px; line-height:1.7; text-align:center; }
+
+  /* 締め */
+  .end h1 { font-size:110px; margin:0; }
+  .end p { font-size:44px; margin:18px 0 44px; }
+  .end code { font:500 32px/2 "SF Mono",Menlo,monospace; display:block; }
+  .end small { font-size:28px; color:var(--sub); margin-top:40px; }
+
+  #cursor { position:absolute; left:0; top:0; width:34px; height:34px; z-index:9; transform:translate(900px,1200px); transition:transform .6s cubic-bezier(.3,.1,.2,1); pointer-events:none; }
+  #cursor.click::after { content:""; position:absolute; left:-14px; top:-14px; width:40px; height:40px; border-radius:50%; border:4px solid var(--ink); animation:rip .45s ease-out forwards; }
+  @keyframes rip { from { transform:scale(.3); opacity:1; } to { transform:scale(1.5); opacity:0; } }
+</style>
+</head>
+<body>
+
+<div class="scene" id="before"><div class="tag">AIに書かせた提案書</div><div class="sheet" id="beforeText"></div></div>
+<div class="scene" id="after"><div class="tag">ノンスロップに通したあと</div><div class="sheet" id="afterText"></div></div>
+
+<div class="scene title" id="title">
+  <h1>ノンスロップ</h1>
+  <p>AI slop を、手元で落とす。</p>
+  <small>AI slop ＝ AIっぽい、飾りの多い文章</small>
+</div>
+
+<div class="scene" id="app"><iframe id="frame" src="about:blank"></iframe></div>
+
+<div class="scene how" id="how">
+  <h2>育て方：手本を、逆向きに作る</h2>
+  <div class="row" id="how1">
+    <div class="box"><b>人が書いた文</b>官公庁の白書の段落</div>
+    <div class="arrow">別のモデルで<br>AI風に書き換える<i>→</i></div>
+    <div class="box ai"><b>AI風の文</b>飾りと決まり文句を足したもの</div>
+  </div>
+  <div class="row" id="how2">
+    <div class="box ai"><b>AI風の文</b>入力</div>
+    <div class="arrow">この向きを学習<br>3,383組<i>→</i></div>
+    <div class="box"><b>人が書いた文</b>答え</div>
+  </div>
+  <div class="row note" id="how3">Adaption の AutoScientist で、Qwen3.5-4B に LoRA を学習</div>
+</div>
+
+<div class="scene" id="result">
+  <table>
+    <tr><th></th><th>育てる前</th><th>育てた後</th></tr>
+    <tr><td>「です・ます」と「である」を取り違えた<br><small>81件中</small></td><td class="n old">27</td><td class="n">1</td></tr>
+    <tr><td>数字が消えた<br><small>100件中。消えた段落は、アプリが元の文を残す</small></td><td class="n old">12</td><td class="n">5</td></tr>
+    <tr><td>人が書いた文を、そのまま返した<br><small>20件中</small></td><td class="n old"></td><td class="n">19</td></tr>
+  </table>
+  <div class="foot">白書の段落をAI風にした文での評価。<br>ふだんAIが書く文書では、直す量はこれより少ない。</div>
+</div>
+
+<div class="scene end" id="end">
+  <h1>ノンスロップ</h1>
+  <p>AI slop を、手元で落とす。</p>
+  <code>github.com/Radian0523/ship-lab-hackathon</code>
+  <code>huggingface.co/radian0523/nonslop-qwen3.5-4b-lora</code>
+  <small>Qwen3.5-4B ＋ LoRA ／ Adaption で学習 ／ 第2回 ShipLab Hackathon</small>
+</div>
+
+<div id="cap"><span id="capText"></span></div>
+<svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1 4 8-3 1.5-4-8-5 5z" fill="#1c1b19" stroke="#fffefb" stroke-width="1.4"/></svg>
+
+<script>
+const $ = id => document.getElementById(id);
+function show(id) { document.querySelectorAll(".scene").forEach(s => s.classList.toggle("on", s.id === id)); }
+function cap(t) { const c = $("capText"); c.style.opacity = 0; setTimeout(() => { c.textContent = t; c.style.opacity = 1; }, 200); }
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+// 文章を入れる。marks に並べた語を、あとで色を付けられるように包む。
+function fill(id, text, marks) {
+  let h = esc(text);
+  (marks || []).forEach(m => { h = h.split(esc(m)).join(`<span class="m">${esc(m)}</span>`); });
+  $(id).innerHTML = h;
+}
+function hit(id, i) { const ms = $(id).querySelectorAll(".m"); (i == null ? [...ms] : [ms[i]]).forEach(m => m && m.classList.add("hit")); return ms.length; }
+function row(id) { $(id).classList.add("on"); }
+function cursor(x, y) { $("cursor").style.transform = `translate(${x}px,${y}px)`; }
+function click() { const c = $("cursor"); c.classList.remove("click"); void c.getBoundingClientRect(); c.classList.add("click"); }
+function loadApp(url) { $("frame").src = url; }
+</script>
+</body>
+</html>
