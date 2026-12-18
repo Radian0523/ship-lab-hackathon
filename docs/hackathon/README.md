@@ -6,6 +6,8 @@ CraftStadium の参加者向けページ（要ログイン）を 2026-11-27 に�
 - 参加者ページ: https://www.craftstadium.com/hackathon/shiplabhackathon-2026-12/participate-info
 - 公式サイト: https://shiplabhackathon.jp/
 
+**確定ルールは [kickoff.md](kickoff.md)（キックオフ配布資料）。** 以下は事前のスナップショット。
+
 | ファイル | tab |
 | --- | --- |
 | [overview.md](overview.md) | 概要 (`tab=overview`) |
