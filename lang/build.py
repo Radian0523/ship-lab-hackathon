@@ -14,10 +14,11 @@
 """
 import collections, glob, json, pathlib, random, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from lang import JA2CODE, JA2U, NOTE, to_unknown
+from lang import CODE, JA2CODE, JA2U, NOTE, to_unknown
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GEN = ROOT / "data" / "generated"
+SFX = "_code" if CODE else ""   # 英字コードのまま書く版は、ファイル名に _code を付ける
 I_SAY = "次の日本語の文を、ノートの言語に直してください。"
 I_READ = "次のノートの言語の文を、日本語に訳してください。"
 I_REPLY = "あなたは、ノートの言語しか話さない妖精です。次の話しかけに、ノートの言語で返事をしてください。"
@@ -92,12 +93,12 @@ if __name__ == "__main__":
     seen = set(); test = [r for r in test if r["task"] != "read" or not ((k := tuple(r["words"])) in seen or seen.add(k))]
     rnd.shuffle(train)
     for name, rows in (("lang_train", train), ("lang_test", test)):
-        with open(GEN / f"{name}.jsonl", "w") as f:
+        with open(GEN / f"{name}{SFX}.jsonl", "w") as f:
             for r in rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
         print(name, len(rows), dict(collections.Counter(r["task"] for r in rows)))
-    with open(GEN / "lang_note.jsonl", "w") as f:
+    with open(GEN / f"lang_note{SFX}.jsonl", "w") as f:
         for l in NOTE: f.write(json.dumps({"task": "read", "prompt": f"{I_READ}\n\n{to_unknown(l)}", "words": l}, ensure_ascii=False) + "\n")
-    with open(GEN / "lang_train_upload.jsonl", "w") as f:
+    with open(GEN / f"lang_train_upload{SFX}.jsonl", "w") as f:
         for r in train: f.write(json.dumps({"prompt": r["prompt"], "completion": r["completion"]}, ensure_ascii=False) + "\n")
     use = collections.Counter(w for r in train for w in r["words"] if w != "/")
     print("学習に出てこない語:", [w for w in JA2CODE if w not in use and w != "鱗粉"], " 少ない語:", use.most_common()[-8:])

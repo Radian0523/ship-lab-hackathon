@@ -13,7 +13,8 @@
 """
 import argparse, json, pathlib, random, re, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from lang import JA2U, U2JA, WORDS, to_unknown
+from lang import CODE, JA2U, U2JA, WORDS, to_unknown
+SFX = "_code" if CODE else ""
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--adapter"); ap.add_argument("--base", default="Qwen/Qwen3.5-4B")
@@ -22,7 +23,10 @@ a = ap.parse_args()
 OUT = ROOT / "experiments" / "07_lang" / f"{a.name}.jsonl"; OUT.parent.mkdir(parents=True, exist_ok=True)
 
 def first(label, text):
-    m = re.search(rf"{label}[:：]\s*(.+)", text); return m.group(1).strip() if m else ""
+    m = re.search(rf"{label}[:：]\s*(.+)", text)
+    if m: return m.group(1).strip()
+    # 見出しを書かなかった答えは、1行目をそのまま答えとして採点する（辞書を渡しただけのモデルに不利にならないように）
+    return text.split("\n")[0].strip() if label in ("ノートの言語", "返事") and text and "=" not in text.split("\n")[0] else ""
 def score(rows):
     """say: 未知語の行が正解と一字一句同じか／read と note: 「対応」の行で、語の意味を正しく書けた割合／どの仕事でも: 未知語として書いた語が辞書にある割合"""
     s = {}
@@ -53,8 +57,8 @@ if a.score:
 import torch
 from transformers import AutoModelForImageTextToText, AutoModelForCausalLM, AutoTokenizer
 rnd = random.Random(0)
-test = [json.loads(l) for l in open(ROOT / "data/generated/lang_test.jsonl")]
-note = [dict(json.loads(l), task="note") for l in open(ROOT / "data/generated/lang_note.jsonl")]
+test = [json.loads(l) for l in open(ROOT / f"data/generated/lang_test{SFX}.jsonl")]
+note = [dict(json.loads(l), task="note") for l in open(ROOT / f"data/generated/lang_note{SFX}.jsonl")]
 note = [r for r in note if len(r["words"]) >= 3]
 rows = []
 for t in ("say", "read", "reply"):
@@ -62,7 +66,9 @@ for t in ("say", "read", "reply"):
 rnd.shuffle(note); rows += note[:a.n]
 DICT = ("この言語の辞書（読み=意味）: " + "、".join(f'{JA2U[w["ja"]]}={w["ja"]}' for w in WORDS) + "\n"
         "規則: 助詞・活用・時制はない。語順は主語・動詞・目的語。修飾する語と持ち主は名詞の前。「ない」「できる」「したい」は動詞の直後。「理由」「でも」「絶対」「なぜ」は文頭。「場合」は文末。疑問は文末に「？」の語。数は1桁ずつ。\n"
-        "答えの形: 1行目に「ノートの言語: 」「訳: 」「返事: 」のどれか、2行目に「対応: 読み=意味 / 読み=意味 …」。\n\n") if a.dict else ""
+        ) if a.dict else ""
+FORM = {"say": "ノートの言語: （辞書の読みを空白で区切って並べる）", "read": "訳: （日本語の文）", "note": "訳: （日本語の文）", "reply": "返事: （辞書の読みを空白で区切って並べる）"}
+def form(t): return f"答えは次の2行だけにする。\n{FORM[t]}\n対応: 読み=意味 / 読み=意味 …\n\n" if a.dict else ""
 
 tok = AutoTokenizer.from_pretrained(a.base)
 dev = "mps" if torch.backends.mps.is_available() else "cpu"
@@ -76,7 +82,7 @@ if a.adapter:
         if any("missing adapter keys" in str(x.message) for x in w): sys.exit("アダプターの層の名前が合っていません。")
 with open(OUT, "w") as f:
     for i, r in enumerate(rows):
-        msgs = [{"role": "user", "content": DICT + r["prompt"]}]
+        msgs = [{"role": "user", "content": DICT + form(r["task"]) + r["prompt"]}]
         try: text = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
         except TypeError: text = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         ids = tok(text, return_tensors="pt").to(dev); t = time.time()
