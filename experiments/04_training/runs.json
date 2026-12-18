@@ -1,0 +1,128 @@
+{
+  "datasets": [
+    {
+      "dataset_id": "e6be5c0c-1e43-40fb-8ec1-de72b71d87a8",
+      "name": "deslop-ja-train",
+      "file": "train_upload.jsonl",
+      "rows": 3834,
+      "at": "2026-12-16T17:24:51+09:00"
+    },
+    {
+      "dataset_id": "1b47c070-f741-449e-8fa9-6eedd3f0441c",
+      "name": "deslop-ja-train-v2",
+      "file": "train_upload_v2.jsonl",
+      "rows": 1777,
+      "at": "2026-12-16T19:12:22+09:00"
+    },
+    {
+      "dataset_id": "3fdea017-1953-4f3e-b324-633e07731e4d",
+      "name": "deslop-ja-train-v3",
+      "file": "train_upload_v3.jsonl",
+      "rows": 2271,
+      "at": "2026-12-16T22:38:54+09:00"
+    },
+    {
+      "dataset_id": "9adc3b4b-605a-46d8-bd9e-bc421b823b27",
+      "name": "deslop-ja-train-v4",
+      "file": "train_upload_v4.jsonl",
+      "rows": 3383,
+      "at": "2026-12-17T11:16:41+09:00"
+    },
+    {
+      "dataset_id": "0e746bd8-e5a2-48d3-8c1a-d1e7d3383d12",
+      "name": "deslop-ja-train-v5",
+      "file": "train_upload_v5.jsonl",
+      "rows": 5198,
+      "at": "2026-12-17T22:08:30+09:00"
+    },
+    {
+      "dataset_id": "e7d34a6e-aaf0-4d1c-9b5c-8b1ab1486a53",
+      "name": "deslop-ja-train-v6",
+      "file": "train_upload_v6.jsonl",
+      "rows": 4774,
+      "at": "2026-12-17T22:09:20+09:00"
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "693a36bf-ee25-4376-8b73-81325b25cd47",
+      "dataset_id": "e6be5c0c-1e43-40fb-8ec1-de72b71d87a8",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "note": "費用と時間を測る最初の1本",
+      "created_at": "2026-12-16T17:25:01+09:00"
+    },
+    {
+      "run_id": "2282b59f-5b99-4888-b5e1-c5a84e8b3e4b",
+      "dataset_id": "1b47c070-f741-449e-8fa9-6eedd3f0441c",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 3,
+      "hyperparams": null,
+      "note": "A: v2データ、設定はAdaption任せで3回",
+      "created_at": "2026-12-16T19:12:40+09:00"
+    },
+    {
+      "run_id": "137e5890-9a56-4f17-9d59-4f829478777c",
+      "dataset_id": "3fdea017-1953-4f3e-b324-633e07731e4d",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 3,
+      "hyperparams": null,
+      "note": "v3: 分量を変えない組を追加（生成途中の1,393件ぶん）、長さ比1.8まで",
+      "created_at": "2026-12-16T22:38:56+09:00"
+    },
+    {
+      "run_id": "fb16d2d3-cc58-4c59-adb5-8eb4a0cce0f5",
+      "dataset_id": "9adc3b4b-605a-46d8-bd9e-bc421b823b27",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 3,
+      "hyperparams": null,
+      "note": "v4: 分量を変えない組を全部足した3,383行",
+      "created_at": "2026-12-17T11:16:43+09:00"
+    },
+    {
+      "run_id": "96d77e04-1c3a-410a-b4ad-d5dcb981fa05",
+      "dataset_id": "9adc3b4b-605a-46d8-bd9e-bc421b823b27",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "v4データ、3本目と同じ強さの設定（r=64、4周、2e-4）",
+      "created_at": "2026-12-17T13:18:01+09:00"
+    },
+    {
+      "run_id": "0b3e03ef-bb70-4257-aadc-630575341745",
+      "dataset_id": "0e746bd8-e5a2-48d3-8c1a-d1e7d3383d12",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "6本目: 文書の形（小見出し・箇条書き・短い段落）とです・ます調を足した5,198行。設定は5本目と同じ",
+      "created_at": "2026-12-17T22:08:35+09:00"
+    },
+    {
+      "run_id": "2703ff68-b354-4ddc-ad74-b798e149cab0",
+      "dataset_id": "e7d34a6e-aaf0-4d1c-9b5c-8b1ab1486a53",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "7本目: 6本目のデータから、文体が変わる組を全種類で外した4,774行。設定は5本目と同じ",
+      "created_at": "2026-12-17T22:09:36+09:00"
+    }
+  ]
+}
