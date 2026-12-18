@@ -61,9 +61,14 @@ def chunks(text):
         else: out.append(b)
     return out
 
+EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2705\u2728\u274C\u2757\u2B50\u26A0\u2714\u2716\uFE0F]\\s*")
 def plain_label(c):
-    """そのまま返すかたまりの飾りを外す。小見出しの太字だけ取る（補足などはそのまま）。"""
-    return re.sub(r"^(\s*)\*\*([^*\n]+)\*\*([:：]?\s*)$", r"\1\2\3", c) if "\n" not in c else c
+    """そのまま返すかたまりの飾りを外す。小見出しと、項目だけの箇条書きから、太字の記号と絵文字を取る（補足などはそのまま）。"""
+    if "\n" not in c: return re.sub(r"^(\s*)\*\*([^*\n]+)\*\*([:：]?\s*)$", r"\1\2\3", c)
+    ls = c.split("\n")
+    if all(BULLET.match(l) for l in ls) and not any(l.rstrip().endswith("。") for l in ls):
+        return EMOJI.sub("", re.sub(r"\*\*([^*\n]+)\*\*", r"\1", c))
+    return c
 
 def foreign(src, dst):
     """日本語の文字コード（CP932）に無い漢字が、書き直しで新しく出てきたか。中国語が混ざった例があったため。"""
@@ -83,6 +88,7 @@ def register(t):
 def check(src, dst):
     """数字と固有名詞らしい語が、書き直しで消えたり増えたりしていないかを見る（粗い見張り）。"""
     s, d = norm(src), norm(dst)
+    s = re.sub(r"(?m)^\s*(?:\d+[.．)）]|[①-⑳])\s*", "", s); d = re.sub(r"(?m)^\s*(?:\d+[.．)）]|[①-⑳])\s*", "", d)  # 行頭の番号は数えない
     ns, nd = [x.replace(",", "") for x in NUM.findall(s)], [x.replace(",", "") for x in NUM.findall(d)]
     names = [w for w in dict.fromkeys(NAME.findall(s)) if w.strip("「」『』") not in d]
     return {"lost_numbers": [x for x in dict.fromkeys(ns) if x not in nd],
@@ -144,7 +150,7 @@ def rewrite(req: Req):
                     elif foreign(c, out): why = "日本語にない文字が混ざった"
                     elif register(c) and register(out) and register(c) != register(out): why = f"文体が変わった（{register(c)} → {register(out)}）"
                 if why: out = c
-                yield json.dumps({"type": "end", "i": i, "output": out, "sec": round(time.time() - t, 1), "check": {**check(c, out), "kept": why}}, ensure_ascii=False) + "\n"
+                yield json.dumps({"type": "end", "i": i, "output": out, "sec": round(time.time() - t, 1), "check": {**check(c, c if keep_as_is(c) else out), "kept": why}}, ensure_ascii=False) + "\n"
         yield json.dumps({"type": "done"}) + "\n"
     return StreamingResponse(gen(), media_type="application/x-ndjson")
 
