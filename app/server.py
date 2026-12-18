@@ -31,16 +31,21 @@ model = PeftModel.from_pretrained(AutoModelForImageTextToText.from_pretrained(BA
 lock = threading.Lock()
 print("準備ができました", flush=True)
 
-META = re.compile(r"^\s*(?:※|[（(]?(?:補足|注)[）):：]|\*\*[^*\n]*(?:補足|ポイント|調整|注意)[^*\n]*\*\*|以下[、は]?[^。\n]{0,40}(?:です|ます)。\s*$)")
+META = re.compile(r"^\s*(?:※|[（(]?(?:補足|注)[）):：]|\*\*[^*\n]*(?:補足|ポイント|調整|注意)[^*\n]*\*\*|以下[、は]?[^。\n]{0,40}(?:です|ます|ました)。\s*$|[（(]約?\d[\d,]*字[^）)\n]{0,10}[）)]\s*$)")
+OFFER = re.compile(r"お知らせください|お申し付けください|対応できます|作成できます|調整できます|ご指定いただければ")  # AIから利用者への申し出
 def keep_as_is(b):
     """モデルに渡さず、そのまま返すかたまり。
     - 見出しや区切り線のような1行だけのもの。
     - AIの返事の前置きや補足（「以下、約500字の報告文です。」「※…書き換えてください」）。文書の本文ではなく、
       渡すと白書ふうの作り話を書いてしまう（experiments/06_real_ai）。"""
     if META.match(b): return True
+    if OFFER.search(b) and len(b) < 200 and "\n" not in b: return True
+    lines = [x for x in b.split("\n") if x.strip()]
+    if len(lines) > 1 and all(BULLET.match(x) for x in lines) and not any(x.rstrip().endswith("。") for x in lines): return True  # 項目だけの一覧（「期間：6か月」）。地の文にすると、予定を「実施した」と書くなどの間違いが出た
     return "\n" not in b and (bool(re.match(r"^\s*(#{1,6}\s|-{3,}\s*$|[■◆●【])", b)) or bool(LABEL.match(b)) or (len(b) < 30 and "。" not in b))
 
-LABEL = re.compile(r"^\s*(?:\*\*[^*\n]{1,40}\*\*[:：]?|#{1,6}\s[^\n]{1,60}|[■◆●▼][^\n。]{1,40}|【[^】\n]{1,40}】|\d+[.．)）]\s*[^\n。]{1,30})\s*$")
+BULLET = re.compile(r"^\s*(?:[-・*]|\d+[.．)）]|[①-⑳])\s*\S")
+LABEL = re.compile(r"^\s*(?:[（(]\d+[）)]\s*[^\n。]{1,30}|\*\*[^*\n]{1,40}\*\*[:：]?|#{1,6}\s[^\n]{1,60}|[■◆●▼][^\n。]{1,40}|【[^】\n]{1,40}】|\d+[.．)）]\s*[^\n。]{1,30})\s*$")
 def chunks(text):
     """空行で区切る。学習データの入力は1段落ぶんなので、段落をまとめずに1つずつ渡す。
     （500字までまとめて渡していたときは、実際のAIの文章で、複数の段落を1つに要約してしまった。experiments/06_real_ai）
@@ -48,7 +53,8 @@ def chunks(text):
     out = []
     for b in (b.strip("\n") for b in re.split(r"\n\s*\n", text.strip()) if b.strip()):
         first, _, rest = b.partition("\n")
-        if rest.strip() and LABEL.match(first) and not META.match(b): out += [first, rest.strip("\n")]
+        if rest.strip() and re.match(r"^\s*(?:-{3,}|\*{3,})\s*$", first): out += [first, rest.strip("\n")]  # 区切り線の下に注記が続く形。線を切り離さないと、注記が見張りをすり抜ける
+        elif rest.strip() and LABEL.match(first) and not META.match(b): out += [first, rest.strip("\n")]
         else: out.append(b)
     return out
 
@@ -80,6 +86,16 @@ def check(src, dst):
             "new_numbers": [x for x in dict.fromkeys(nd) if x not in ns], "lost_names": names,
             "register": f"{register(src)} → {register(dst)}" if register(src) and register(dst) and register(src) != register(dst) else "",
             "shrunk": len(dst) < 0.6 * len(src)}
+
+PAST = re.compile(r"(?:した|しました|された|されました|だった|でした|あった|ありました)。")
+def lost_body_numbers(src, dst):
+    """本文の数字のうち、書き直しで消えたもの。行頭の番号（1. ①）は数えない。"""
+    body = re.sub(r"(?m)^\s*(?:\d+[.．)）]|[①-⑳])\s*", "", src)
+    nd = {x.replace(",", "") for x in NUM.findall(norm(dst))}
+    return [x for x in dict.fromkeys(y.replace(",", "") for y in NUM.findall(norm(body))) if x not in nd]
+def repeated(t):
+    ss = [x.strip() for x in re.split(r"(?<=。)", t) if len(x.strip()) > 10]
+    return any(a == b for a, b in zip(ss, ss[1:]))
 
 def stream(chunk, use_adapter):
     msgs = [{"role": "user", "content": INSTRUCTION + "\n\n" + chunk}]
@@ -117,7 +133,11 @@ def rewrite(req: Req):
                 # 育てたモデルの出力が怪しいときは、元の文を残す。学習では、入力より長くなる例も文体が変わる例もほぼ無い
                 why = ""
                 if not req.base and not keep_as_is(c):
-                    if len(out) > 1.4 * len(c) + 20: why = "書き直しで内容が増えた"
+                    if "書き直してください" in out and "書き直してください" not in c: why = "指示文が出力に混ざった"
+                    elif len(out) > 1.4 * len(c) + 20: why = "書き直しで内容が増えた"
+                    elif lost_body_numbers(c, out): why = "数字が消えた（" + "、".join(lost_body_numbers(c, out)[:3]) + "）"
+                    elif not PAST.search(c) and PAST.search(out): why = "過去の話に変わった"
+                    elif repeated(out): why = "同じ文が2回出た"
                     elif foreign(c, out): why = "日本語にない文字が混ざった"
                     elif register(c) and register(out) and register(c) != register(out): why = f"文体が変わった（{register(c)} → {register(out)}）"
                 if why: out = c

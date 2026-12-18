@@ -33,16 +33,18 @@ def foreign(src, dst):
 src = {r["id"]: r for r in map(json.loads, open(HERE / "inputs.jsonl")) if r["text"]}  # 空で返ってきたものは除く
 cols = [("直す前（AIが書いたまま）", None), ("育てる前の Qwen3.5-4B", "base"), ("大きいモデル＋注意書き", "big"), ("育てたモデル（5本目）", "tuned")]
 cols += [tuple(a.split("=", 1)) for a in sys.argv[1:]]
-print("| | 見直し候補（1,000字あたり） | 太字 | 箇条書きの行 | 入力との一致度 | 長さ（直す前を1として） | 本文の数字が消えた | 数字が増えた | 文体が混ざった | 日本語にない漢字 | 元の文を残した段落 | 1本あたりの秒数 |")
+print("| | 見直し候補（1,000字あたり） | 太字 | 箇条書きの行（うち文の形） | 入力との一致度 | 長さ（直す前を1として） | 本文の数字が消えた | 数字が増えた | 文体が混ざった | 日本語にない漢字 | 元の文を残した段落 | 1本あたりの秒数 |")
 print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 rules = {}
 for label, name in cols:
     if name and not (HERE / f"{name}.jsonl").exists(): continue
     out = {i: json.loads(l) for l in (open(HERE / f"{name}.jsonl") if name else []) for i in [json.loads(l)["id"]]}
-    cand = chars = bold = lists = lost = new = mix = frn = kept = 0; secs = []; ratio = []; sim = []; rc = collections.Counter()
+    cand = chars = bold = lists = slist = lost = new = mix = frn = kept = 0; secs = []; ratio = []; sim = []; rc = collections.Counter()
     for i, s in src.items():
         o = out[i]["output"] if name else s["text"]
         d = lint(o); cand += d["candidate_count"]; chars += len(o); bold += d["metrics"]["bold_count"]; lists += d["metrics"]["list_lines"]
+        # 文の形の箇条書き（「。」で終わる行）。項目だけの一覧（「期間：6か月」）は、地の文に直す対象ではないので分けて数える
+        slist += len(re.findall(r"^\s*(?:[-・*]|\d+[.)]|[①-⑳])\s*\S.*。\s*$", o, re.M))
         rc.update(f["rule"] for f in d["findings"])
         ratio.append(len(o) / len(s["text"])); sim.append(difflib.SequenceMatcher(None, s["text"], o).ratio())
         if name:
@@ -51,6 +53,6 @@ for label, name in cols:
             if "sec" in out[i]: secs.append(out[i]["sec"])
     rules[label] = rc
     f = lambda x: x if name else "–"
-    print(f"| {label} | {cand / chars * 1000:.1f} | {bold} | {lists} | {sum(sim) / len(sim):.2f} | {sum(ratio) / len(ratio):.2f} | {f(lost)} | {f(new)} | {f(mix)} | {f(frn)} | {f(kept)} | {f'{sum(secs) / len(secs):.0f}' if secs else '–'} |")
+    print(f"| {label} | {cand / chars * 1000:.1f} | {bold} | {lists}（{slist}） | {sum(sim) / len(sim):.2f} | {sum(ratio) / len(ratio):.2f} | {f(lost)} | {f(new)} | {f(mix)} | {f(frn)} | {f(kept)} | {f'{sum(secs) / len(secs):.0f}' if secs else '–'} |")
 print(f"\n{len(src)}本、直す前は平均{sum(len(r['text']) for r in src.values()) // len(src)}字。\n\n多かった見直し候補（規則名: 件数）")
 for label, rc in rules.items(): print(f"- {label}: " + "、".join(f"{k} {v}" for k, v in rc.most_common(6)))

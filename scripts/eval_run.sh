@@ -7,5 +7,5 @@ ADAPTER=checkpoints/$R PORT=8766 nohup uv run app/server.py > $S/server_$R.log 2
 SP=$!
 for i in $(seq 1 120); do curl -s -o /dev/null http://127.0.0.1:8766/ && break; sleep 5; done
 URL=http://127.0.0.1:8766 OUT=_$R python3 experiments/06_real_ai/run.py tuned > $S/real_$R.log 2>&1
-kill $SP
+kill $SP; P=$(lsof -ti :8766); [ -n "$P" ] && kill $P; sleep 3
 echo done $R; ls -l experiments/05_eval/${R}_eval120.jsonl experiments/06_real_ai/tuned_$R.jsonl
