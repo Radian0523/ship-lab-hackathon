@@ -37,7 +37,7 @@
 
 各30問。「書く」は、正解の語と出力の語の重なり（F1）。
 
-Adaption が出す勝率（育てる前のモデルに勝った割合）は 0.92。同じデータで元のモデルを Qwen3-4B-Base にすると 0.98（1周目のデータ）。
+Adaption が出す勝率（育てる前のモデルに勝った割合）は 0.92。同じデータで元のモデルを Qwen3-4B-Base にすると 0.98。
 
 ## 作り方
 
@@ -66,8 +66,9 @@ uv run lang/app/server.py
 
 `http://localhost:8770` を開き、下の例文を押すか、日本語で話しかける。
 
-- 必要なもの: Apple Silicon の Mac（メモリ16GB以上を想定）、[uv](https://docs.astral.sh/uv/)。初回は、元のモデル `Qwen/Qwen3.5-4B`（約8GB）を Hugging Face から取りに行く。
-- 育てたアダプターは `checkpoints/lang_r35v2/` に置く（git には入れていない）。
+- 必要なもの: Apple Silicon の Mac（メモリ16GB以上を想定）、[uv](https://docs.astral.sh/uv/)。
+- 初回は、元のモデル `Qwen/Qwen3.5-4B`（約8GB）と、育てたアダプター（約340MB）を Hugging Face から自動で取りに行く。そのあとは通信なしで動く。
+- 育てたアダプターは [radian0523/fairy-words-qwen3.5-4b-lora](https://huggingface.co/radian0523/fairy-words-qwen3.5-4b-lora) で配っている。
 
 ## 前半に作ったもの
 
@@ -77,5 +78,6 @@ uv run lang/app/server.py
 
 - 言葉（82語、ノートの文）と文字の絵: 解読ゲーム p-victory（チーム TOMSNtomsn。作者もメンバー）。ハッカソンの前からある素材で、この期間に作ったのは、学習データ、モデル、アプリ、評価。
 - 元のモデル: [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)（Apache-2.0）
+- 育てたアダプター: [radian0523/fairy-words-qwen3.5-4b-lora](https://huggingface.co/radian0523/fairy-words-qwen3.5-4b-lora)（Apache-2.0）
 - 学習: [Adaption](https://adaptionlabs.ai/)（AutoScientist）
 - 例文と訳は、Claude（Anthropic）に書かせた。コードも、ハッカソンの期間中に Claude Code を使って書いた。

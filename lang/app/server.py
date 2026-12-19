@@ -26,7 +26,10 @@ sys.path.insert(0, str(HERE.parent))
 from lang import WORDS, JA2CODE, CODE2JA, read, unread
 
 BASE = "Qwen/Qwen3.5-4B"
-ADAPTER = str(ROOT / os.environ.get("ADAPTER", "checkpoints/lang_r35v2"))
+HUB_ADAPTER = "radian0523/fairy-words-qwen3.5-4b-lora"
+# ADAPTER がフォルダならそれを使う。指定がなく checkpoints/lang_r35v2 もなければ、Hugging Face から取ってくる
+_a = os.environ.get("ADAPTER", "checkpoints/lang_r35v2")
+ADAPTER = str(ROOT / _a) if (ROOT / _a).is_dir() else (_a if "ADAPTER" in os.environ else HUB_ADAPTER)
 PROMPT = {
     "reply": "あなたは、ノートの言語しか話さない妖精です。次の話しかけに、ノートの言語で返事をしてください。",
     "say": "次の日本語の文を、ノートの言語に直してください。",

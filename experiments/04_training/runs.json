@@ -41,6 +41,27 @@
       "file": "train_upload_v6.jsonl",
       "rows": 4774,
       "at": "2026-12-17T22:09:20+09:00"
+    },
+    {
+      "dataset_id": "f15e31d5-eea7-4929-82d9-7865602d6f74",
+      "name": "pvictory-lang-v1",
+      "file": "lang_train_upload.jsonl",
+      "rows": 8807,
+      "at": "2026-12-18T20:28:02+09:00"
+    },
+    {
+      "dataset_id": "bcaaf13a-a051-4714-b67e-3092f2cccc44",
+      "name": "pvictory-lang-v1-code",
+      "file": "lang_train_upload_code.jsonl",
+      "rows": 8807,
+      "at": "2026-12-18T20:53:49+09:00"
+    },
+    {
+      "dataset_id": "9377d666-0d8d-44d4-b9ee-212514fc501e",
+      "name": "pvictory-lang-v2",
+      "file": "lang_train_upload.jsonl",
+      "rows": 12537,
+      "at": "2026-12-19T19:45:11+09:00"
     }
   ],
   "runs": [
@@ -123,6 +144,96 @@
       },
       "note": "7本目: 6本目のデータから、文体が変わる組を全種類で外した4,774行。設定は5本目と同じ",
       "created_at": "2026-12-17T22:09:36+09:00"
+    },
+    {
+      "run_id": "376a633e-7f36-4178-8a68-bc4ead1d2f2e",
+      "dataset_id": "f15e31d5-eea7-4929-82d9-7865602d6f74",
+      "model": "Qwen/Qwen3-4B-Base",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "未知言語 v1 設定固定",
+      "created_at": "2026-12-18T20:28:16+09:00"
+    },
+    {
+      "run_id": "5a0103fe-2124-425b-952d-7a5d781931c3",
+      "dataset_id": "bcaaf13a-a051-4714-b67e-3092f2cccc44",
+      "model": "Qwen/Qwen3-4B-Base",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "英字コード版",
+      "created_at": "2026-12-18T21:02:06+09:00"
+    },
+    {
+      "run_id": "0454bded-f4c7-4c80-ac6c-1bf874fabf10",
+      "dataset_id": "f15e31d5-eea7-4929-82d9-7865602d6f74",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "読み版",
+      "created_at": "2026-12-18T21:02:38+09:00"
+    },
+    {
+      "run_id": "9701b77f-4a6d-4678-a80c-689da608a295",
+      "dataset_id": "bcaaf13a-a051-4714-b67e-3092f2cccc44",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "英字コード版",
+      "created_at": "2026-12-18T22:00:02+09:00"
+    },
+    {
+      "run_id": "efe1e987-456e-40b2-a552-ef78cb9905b2",
+      "dataset_id": "9377d666-0d8d-44d4-b9ee-212514fc501e",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "読み版v2忠実な訳",
+      "created_at": "2026-12-19T19:45:13+09:00"
+    },
+    {
+      "run_id": "b26826da-d3ca-4996-a46f-58100e75df3e",
+      "dataset_id": "9377d666-0d8d-44d4-b9ee-212514fc501e",
+      "model": "Qwen/Qwen3-4B-Base",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "読み版v2忠実な訳",
+      "created_at": "2026-12-19T20:01:57+09:00"
     }
   ]
 }
