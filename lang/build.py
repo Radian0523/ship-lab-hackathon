@@ -67,9 +67,23 @@ def load(kind):
             rows.append({**d, "words": ws, "src": pathlib.Path(f).stem})
     return rows, bad
 
+def faithful():
+    """語に忠実な訳（2周目）。1周目の訳は意訳が多く、「絶対 見る この ノート」を「絶対に隠さないで」と訳すモデルになったため、
+    語の並びごとに、語を足さず落とさない訳を付け直した。{語の並び: 訳}"""
+    ids, out = {}, {}
+    for f in glob.glob(str(GEN / "lang_v2" / "in_*.jsonl")):
+        for l in open(f, encoding="utf-8"): d = json.loads(l); ids[d["id"]] = " ".join(norm(d["words"].split()))
+    for f in glob.glob(str(GEN / "lang_v2" / "out_*.jsonl")):
+        for l in open(f, encoding="utf-8"):
+            try: d = json.loads(l)
+            except Exception: continue
+            if d.get("id") in ids and isinstance(d.get("ja"), str) and d["ja"].strip(): out[ids[d["id"]]] = d["ja"].strip()
+    return out
+
 if __name__ == "__main__":
     rnd = random.Random(0)
     say, bad1 = load("say"); reply, bad2 = load("reply")
+    FA = faithful(); print("忠実な訳:", len(FA), "並び")
     seen = set(); say = [r for r in say if not ((k := (r["ja"], tuple(r["words"]))) in seen or seen.add(k))]
     seen = set(); reply = [r for r in reply if not (r["q"] in seen or seen.add(r["q"]))]
     print(f"say {len(say)}組（捨てた {dict(bad1)}） reply {len(reply)}組（捨てた {dict(bad2)}）")
@@ -81,16 +95,21 @@ if __name__ == "__main__":
     for r in say:
         ws, k = r["words"], tuple(r["words"])
         a = {"task": "say", "prompt": f"{I_SAY}\n\n{r['ja']}", "completion": f"ノートの言語: {u(ws)}\n対応: {gloss(ws)}\n語順: {order(ws)}", "words": ws, "ja": r["ja"]}
-        b = {"task": "read", "prompt": f"{I_READ}\n\n{u(ws)}", "completion": f"訳: {r['ja']}\n対応: {gloss(ws)}\n語順: {order(ws)}", "words": ws, "ja": r["ja"]}
-        (test if k in test_keys else train).extend([a, b])
+        fa = FA.get(" ".join(ws), r["ja"])   # 読む仕事の訳は、忠実な訳にする
+        b = {"task": "read", "prompt": f"{I_READ}\n\n{u(ws)}", "completion": f"訳: {fa}\n対応: {gloss(ws)}\n語順: {order(ws)}", "words": ws, "ja": fa}
+        # 書く仕事には、忠実な訳からの組も足す（言い換えの幅は1周目の訳、正確さは忠実な訳で教える）
+        c = {"task": "say", "prompt": f"{I_SAY}\n\n{fa}", "completion": a["completion"], "words": ws, "ja": fa, "faithful": True}
+        (test if k in test_keys else train).extend([a, b] + ([c] if fa != r["ja"] else []))
     rnd.shuffle(reply); n_rt = min(100, len(reply) // 10)
     for i, r in enumerate(reply):
-        ws = r["words"]; parts = split(ws)
+        ws = r["words"]; parts = split(ws); r["ja"] = FA.get(" ".join(ws), r["ja"])
         row = {"task": "reply", "prompt": f"{I_REPLY}\n\n{r['q']}", "completion": f"返事: {u(ws)}\n訳: {r['ja']}\n対応: {gloss(ws)}\n語順: {order(parts[0])}", "words": ws, "ja": r["ja"], "q": r["q"]}
         (test if i < n_rt else train).append(row)
     # 読む仕事では、同じ並びに訳が何通りもあると答えが決まらないので、学習では1つの並びにつき訳を1つだけ残す
     seen = set(); train = [r for r in train if r["task"] != "read" or not ((k := tuple(r["words"])) in seen or seen.add(k))]
     seen = set(); test = [r for r in test if r["task"] != "read" or not ((k := tuple(r["words"])) in seen or seen.add(k))]
+    seen = set(); train = [r for r in train if not r.get("faithful") or not ((k := tuple(r["words"])) in seen or seen.add(k))]
+    seen = set(); test = [r for r in test if not r.get("faithful") or not ((k := tuple(r["words"])) in seen or seen.add(k))]
     rnd.shuffle(train)
     for name, rows in (("lang_train", train), ("lang_test", test)):
         with open(GEN / f"{name}{SFX}.jsonl", "w") as f:
