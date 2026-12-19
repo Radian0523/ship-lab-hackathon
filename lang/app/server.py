@@ -5,7 +5,7 @@
 """未知語しか話さない妖精と話して、言葉を解読する小さなアプリ。手元だけで動く。
 
     uv run lang/app/server.py            → http://localhost:8770
-    ADAPTER=checkpoints/lang_r35 PORT=8770 uv run lang/app/server.py
+    ADAPTER=checkpoints/lang_r35v2 PORT=8770 uv run lang/app/server.py
 
 - モデルは Qwen/Qwen3.5-4B に、Adaption で育てたアダプターを重ねたもの。辞書はモデルに渡さない。モデル自身が言語を覚えている。
 - モデルは、文字1つに音節1つを当てた「読み」で言語を書く（彼女 = teyune）。画面には p-victory の文字の絵で出す。
@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE.parent))
 from lang import WORDS, JA2CODE, CODE2JA, read, unread
 
 BASE = "Qwen/Qwen3.5-4B"
-ADAPTER = str(ROOT / os.environ.get("ADAPTER", "checkpoints/lang_r35"))
+ADAPTER = str(ROOT / os.environ.get("ADAPTER", "checkpoints/lang_r35v2"))
 PROMPT = {
     "reply": "あなたは、ノートの言語しか話さない妖精です。次の話しかけに、ノートの言語で返事をしてください。",
     "say": "次の日本語の文を、ノートの言語に直してください。",
