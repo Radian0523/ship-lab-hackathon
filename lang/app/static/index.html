@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>妖精のことば</title>
+<style>
+  :root { --ink:#1f2420; --sub:#6a7068; --line:#d5d8cf; --bg:#eef0e8; --paper:#fbfcf7; --me:#e2e8d8; --ok:#1d6b3a; --ng:#b3261e; --sel:#f4d35e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.7 "Hiragino Sans","Yu Gothic",system-ui,sans-serif; }
+  header { display:flex; align-items:baseline; gap:16px; padding:12px 24px; border-bottom:1px solid var(--line); }
+  h1 { font-size:17px; margin:0; font-weight:600; }
+  header p { margin:0; color:var(--sub); font-size:13px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 380px; height:calc(100vh - 52px); }
+  section { display:flex; flex-direction:column; min-height:0; }
+  #talk { padding:16px 24px; }
+  #book { border-left:1px solid var(--line); background:var(--paper); padding:16px 20px; }
+  h2 { font-size:13px; font-weight:600; margin:0 0 8px; color:var(--sub); display:flex; align-items:center; gap:8px; }
+  h2 span { margin-left:auto; font-weight:400; }
+  #log { flex:1; overflow:auto; display:flex; flex-direction:column; gap:14px; padding-bottom:8px; }
+  .me { align-self:flex-end; background:var(--me); padding:6px 12px; max-width:70%; }
+  .me small { display:block; color:var(--sub); font-size:11.5px; }
+  .fairy { align-self:flex-start; background:var(--paper); border:1px solid var(--line); padding:12px 14px 8px; max-width:92%; }
+  .words { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:flex-start; }
+  .w { border:0; background:none; padding:2px 2px 0; cursor:pointer; font:inherit; color:inherit; text-align:center; border-bottom:2px solid transparent; }
+  .w:hover { border-bottom-color:var(--line); }
+  .w.sel { background:var(--sel); }
+  .g { display:flex; gap:1px; justify-content:center; }
+  .g img { width:26px; height:26px; filter:brightness(0); display:block; }
+  .w small { display:block; font-size:12px; color:var(--sub); min-height:20px; }
+  .w small.ok { color:var(--ok); font-weight:600; } .w small.ng { color:var(--ng); }
+  .brk { width:100%; height:0; }
+  .foot { margin-top:6px; font-size:12.5px; color:var(--sub); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .foot button, .chip { font:inherit; font-size:12.5px; padding:2px 10px; border:1px solid var(--line); background:none; color:var(--sub); cursor:pointer; }
+  .foot button:hover, .chip:hover { border-color:var(--ink); color:var(--ink); }
+  .note { color:var(--sub); font-size:13px; }
+  form { display:flex; gap:8px; margin-top:10px; }
+  select, input, button { font:inherit; }
+  form select, form input { border:1px solid var(--line); background:var(--paper); padding:8px 10px; color:inherit; outline:none; }
+  form input { flex:1; } form input:focus { border-color:var(--ink); }
+  .main { border:1px solid var(--ink); background:var(--ink); color:var(--paper); padding:8px 16px; cursor:pointer; }
+  .main:disabled { opacity:.4; cursor:default; }
+  #chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  #list { flex:1; overflow:auto; }
+  .row { display:grid; grid-template-columns:118px 1fr 26px 26px; gap:8px; align-items:center; padding:5px 4px; border-bottom:1px solid var(--line); }
+  .row.sel { background:var(--sel); }
+  .row .g img { width:20px; height:20px; }
+  .row .g { justify-content:flex-start; cursor:pointer; }
+  .row input { width:100%; border:1px solid var(--line); background:var(--bg); padding:3px 8px; font-size:14px; outline:none; }
+  .row input:disabled { background:none; border-color:transparent; color:var(--ok); font-weight:600; }
+  .row .st { font-size:14px; text-align:center; } .row .st.ok { color:var(--ok); } .row .st.ng { color:var(--ng); }
+  .row .add { border:1px solid var(--line); background:none; color:var(--sub); cursor:pointer; padding:0; height:24px; }
+  #tray { border-top:1px solid var(--line); padding-top:10px; margin-top:8px; }
+  #trayWords { min-height:34px; display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; }
+  #trayWords .g img { width:20px; height:20px; }
+  .bar { display:flex; gap:8px; margin-top:8px; align-items:center; }
+  .bar button { font-size:13px; padding:4px 12px; border:1px solid var(--ink); background:var(--paper); color:var(--ink); cursor:pointer; }
+  .bar button:disabled { opacity:.4; cursor:default; }
+  .bar .link { border:0; color:var(--sub); text-decoration:underline; margin-left:auto; padding:0; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; height:auto; } #book { border-left:0; border-top:1px solid var(--line); } #log { min-height:50vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>妖精のことば</h1>
+  <p>妖精は、ノートの言葉しか話しません。話しかけて、返事から言葉の意味を推理してください。このパソコンの中だけで動きます。</p>
+</header>
+<main>
+  <section id="talk">
+    <div id="log"></div>
+    <div id="chips"></div>
+    <form id="form">
+      <select id="mode" aria-label="頼み方">
+        <option value="reply">話しかける</option>
+        <option value="say">この文を妖精の言葉で言ってもらう</option>
+      </select>
+      <input id="text" placeholder="日本語で話しかける" autocomplete="off" maxlength="200">
+      <button class="main" id="send">送る</button>
+    </form>
+  </section>
+  <section id="book">
+    <h2>単語帳 <span id="prog"></span></h2>
+    <div id="list"><p class="note">妖精が使った言葉が、ここに並びます。意味を推理して書きこんでください。</p></div>
+    <div class="bar"><button id="check">答え合わせ</button><button class="link" id="reset">最初からやり直す</button></div>
+    <div id="tray">
+      <h2>並べて確かめる</h2>
+      <div id="trayWords"><span class="note">単語帳の「＋」で言葉を並べると、妖精が日本語に訳します。</span></div>
+      <div class="bar"><button id="trayAsk" disabled>訳してもらう</button><button id="trayClear" disabled>消す</button></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const KEY = "fairy-words-v1";
+let dict = {};                                   // 文字コード → 意味（答え合わせ用）
+let S = JSON.parse(localStorage.getItem(KEY) || "null") || { log: [], seen: [], guess: {}, solved: {}, wrong: {} };
+let sel = null, tray = [], busy = false;
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+function glyphs(code) { const g = el("span", "g"); for (const c of code) { const i = new Image(); i.src = `/static/glyph/character_${c}.png`; i.alt = ""; g.append(i); } return g; }
+function label(code) { return S.solved[code] ? dict[code] : (S.guess[code] || "？"); }
+function wordButton(code) {
+  const b = el("button", "w" + (sel === code ? " sel" : "")); b.type = "button"; b.append(glyphs(code));
+  b.append(el("small", S.solved[code] ? "ok" : S.wrong[code] ? "ng" : "", label(code)));
+  b.onclick = () => { sel = code; render(); const i = document.querySelector(`.row[data-c="${code}"] input`); if (i && !i.disabled) i.focus(); };
+  return b;
+}
+function render(scroll) { renderLog(scroll); renderList(); }
+function renderLog(scroll) {
+  const log = $("log"), top = log.scrollTop; log.replaceChildren();
+  if (!S.log.length) log.append(el("p", "note", "まだ何も話していません。下の例を押すか、自由に話しかけてください。"));
+  S.log.forEach((m, k) => {
+    if (m.who === "me") { const d = el("div", "me"); if (m.tag) d.append(el("small", "", m.tag)); d.append(m.text); log.append(d); return; }
+    const d = el("div", "fairy"), ws = el("div", "words");
+    m.codes.forEach(c => ws.append(c === "/" ? el("span", "brk") : wordButton(c)));
+    d.append(ws);
+    const f = el("div", "foot");
+    if (m.shown) f.append("訳: " + m.ja);
+    else if (m.ja) { const b = el("button", "", "訳を見る"); b.onclick = () => { m.shown = true; save(); render(); }; f.append(b); }
+    if (m.dropped) f.append(`（読めない語が ${m.dropped} つあり、省きました）`);
+    d.append(f); log.append(d);
+  });
+  log.scrollTop = scroll ? log.scrollHeight : top;
+}
+function renderList() {
+  const list = $("list");
+  if (S.seen.length) {
+    const top = list.scrollTop; list.replaceChildren();
+    S.seen.forEach(c => {
+      const r = el("div", "row" + (sel === c ? " sel" : "")); r.dataset.c = c;
+      const g = glyphs(c); g.onclick = () => { sel = c; render(); };
+      const i = el("input"); i.value = S.solved[c] ? dict[c] : (S.guess[c] || ""); i.placeholder = "意味は？"; i.disabled = !!S.solved[c];
+      i.oninput = () => { S.guess[c] = i.value.trim(); delete S.wrong[c]; save(); renderLog(); r.querySelector(".st").textContent = ""; };
+      i.onfocus = () => { if (sel !== c) { sel = c; document.querySelectorAll(".row").forEach(x => x.classList.toggle("sel", x.dataset.c === c)); renderLog(); } };
+      const a = el("button", "add", "＋"); a.title = "並べる"; a.onclick = () => { if (tray.length < 10) tray.push(c); renderTray(); };
+      r.append(g, i, el("span", "st " + (S.solved[c] ? "ok" : S.wrong[c] ? "ng" : ""), S.solved[c] ? "✓" : S.wrong[c] ? "×" : ""), a); list.append(r);
+    });
+    list.scrollTop = top;
+  }
+  $("prog").textContent = `解読 ${Object.keys(S.solved).length} / ${Object.keys(dict).length} 語（出会った語 ${S.seen.length}）`;
+}
+function renderTray() {
+  const t = $("trayWords"); t.replaceChildren();
+  if (!tray.length) t.append(el("span", "note", "単語帳の「＋」で言葉を並べると、妖精が日本語に訳します。"));
+  tray.forEach(c => t.append(glyphs(c)));
+  $("trayAsk").disabled = $("trayClear").disabled = !tray.length || busy;
+}
+function meet(codes) { codes.forEach(c => { if (c !== "/" && !S.seen.includes(c)) S.seen.push(c); }); }
+// 推理が合っているか。表記のゆれを少しだけ許す（「記憶」と「きおく」までは見ない）
+function right(c) { const g = (S.guess[c] || "").replace(/\s/g, ""), a = dict[c]; return !!g && (g === a || (g.length >= 2 && (a.includes(g) || g.includes(a)))); }
+
+async function ask(body, mine) {
+  if (busy) return; busy = true; $("send").disabled = true; renderTray();
+  S.log.push(mine); S.log.push({ who: "fairy", codes: [], ja: "…", shown: true, wait: true }); render(true);
+  try {
+    const r = await (await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+    S.log.pop();
+    if (r.error) S.log.push({ who: "fairy", codes: [], ja: r.error, shown: true });
+    else if (body.task === "read") S.log.push({ who: "fairy", codes: r.codes, ja: r.ja, shown: true });
+    else { meet(r.codes); S.log.push({ who: "fairy", codes: r.codes, ja: r.ja, dropped: r.dropped, shown: false }); }
+  } catch (e) { S.log.pop(); S.log.push({ who: "fairy", codes: [], ja: "うまく動きませんでした: " + e.message, shown: true }); }
+  busy = false; $("send").disabled = false; save(); render(true); renderTray();
+}
+$("form").onsubmit = e => {
+  e.preventDefault(); const text = $("text").value.trim(); if (!text) return;
+  const task = $("mode").value; $("text").value = "";
+  ask({ task, text }, { who: "me", text, tag: task === "say" ? "妖精の言葉で言って" : "" });
+};
+$("mode").onchange = () => $("text").placeholder = $("mode").value === "say" ? "妖精の言葉で言ってほしい日本語の文" : "日本語で話しかける";
+$("trayAsk").onclick = () => { const codes = tray.slice(); tray = []; ask({ task: "read", codes }, { who: "me", text: "（言葉を並べた）", tag: "訳して" }); };
+$("trayClear").onclick = () => { tray = []; renderTray(); };
+$("check").onclick = () => { S.seen.forEach(c => { if (S.solved[c]) return; if (right(c)) { S.solved[c] = 1; delete S.wrong[c]; } else if (S.guess[c]) S.wrong[c] = 1; }); save(); render(); };
+$("reset").onclick = () => { if (confirm("会話と単語帳を消して、最初からやり直しますか？")) { S = { log: [], seen: [], guess: {}, solved: {}, wrong: {} }; sel = null; tray = []; save(); render(); renderTray(); } };
+["あなたは誰？", "ここはどこ？", "花は好き？", "彼女のことを教えて", "門をくぐるとどうなるの？"].forEach(t => { const b = el("button", "chip", t); b.type = "button"; b.onclick = () => { $("text").value = t; $("mode").value = "reply"; $("form").requestSubmit(); }; $("chips").append(b); });
+fetch("/api/words").then(r => r.json()).then(ws => { ws.forEach(w => dict[w.code] = w.ja); S.log = S.log.filter(m => !m.wait); render(true); });
+</script>
+</body>
+</html>
