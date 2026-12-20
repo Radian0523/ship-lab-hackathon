@@ -34,5 +34,9 @@
 | run | 元のモデル | データ | 勝率 |
 | --- | --- | --- | --- |
 | 244f22bb | Qwen/Qwen3.5-4B | own_train_upload.jsonl（12,799行） | 0.797 |
+| 90fcc62f | Qwen/Qwen3-4B-Base | 同じデータ（Adaption の都合で別名で上げ直した） | 0.991 |
 
 設定: n_epochs 4、learning_rate 2e-4、LoRA r=64 / alpha=128 / dropout 0.05。
+
+Qwen3-4B-Base 版も手元で同じ30問ずつ解かせた（[base_tuned.jsonl](base_tuned.jsonl)）。say 完全一致 0.900、say 語の重なり 0.986、say 文法 1.000、read 語の意味 0.940、reply 文法 0.952。
+勝率は高いが、手元の問題では Qwen3.5-4B 版のほうが正確なので、アプリは Qwen3.5-4B 版を使う。
