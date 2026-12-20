@@ -6,7 +6,7 @@
 
 [【第2回】ShipLabHackathon](https://www.craftstadium.com/hackathon/shiplabhackathon-2026-12)（2026-12-14〜12-21、テーマ「2026」）への個人参加作品。
 
-デモ動画: [docs/demo/fairy_demo.mp4](docs/demo/fairy_demo.mp4)（約64秒）
+デモ動画: https://youtu.be/WSPo9sVsrOY （約64秒。元のファイルは [docs/demo/fairy_demo.mp4](docs/demo/fairy_demo.mp4)）
 
 ## 何をするか
 
