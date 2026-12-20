@@ -13,7 +13,7 @@
 | キャッチコピー | 誰も知らない言葉を、小さなAIに教えた。 |
 | ソースコード（Git） | https://github.com/Radian0523/ship-lab-hackathon |
 | デモ動画（30〜90秒、YouTube） | 撮影済み（[demo/fairy_demo.mp4](demo/fairy_demo.mp4)、約64秒）。YouTube に上げるのは本人 |
-| 育てたモデル（提出欄にはない） | https://huggingface.co/radian0523/fairy-language-qwen3.5-4b-lora（公開は本人の確認待ち） |
+| 育てたモデル（提出欄にはない） | https://huggingface.co/radian0523/fairy-language-qwen3.5-4b-lora（公開済み） |
 
 ## デモ動画（約64秒、無音・字幕つき）
 
