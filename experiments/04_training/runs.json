@@ -41,6 +41,20 @@
       "file": "train_upload_v6.jsonl",
       "rows": 4774,
       "at": "2026-12-17T22:09:20+09:00"
+    },
+    {
+      "dataset_id": "f3c095eb-85b2-41f9-bccf-9afff5587ec2",
+      "name": "fairy-own-v1",
+      "file": "own_train_upload.jsonl",
+      "rows": 12799,
+      "at": "2026-12-20T23:54:59+09:00"
+    },
+    {
+      "dataset_id": "742d27a4-5f31-4a92-819e-8372c5053ec8",
+      "name": "fairy-own-v1-b",
+      "file": "own_train_upload.jsonl",
+      "rows": 12799,
+      "at": "2026-12-21T00:00:53+09:00"
     }
   ],
   "runs": [
@@ -123,6 +137,36 @@
       },
       "note": "7本目: 6本目のデータから、文体が変わる組を全種類で外した4,774行。設定は5本目と同じ",
       "created_at": "2026-12-17T22:09:36+09:00"
+    },
+    {
+      "run_id": "244f22bb-8e7f-410f-8099-e8cb89a17e6b",
+      "dataset_id": "f3c095eb-85b2-41f9-bccf-9afff5587ec2",
+      "model": "Qwen/Qwen3.5-4B",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "自作言語v1",
+      "created_at": "2026-12-20T23:55:11+09:00"
+    },
+    {
+      "run_id": "90fcc62f-d37c-41f8-8dbb-7cf2bbc18fe0",
+      "dataset_id": "742d27a4-5f31-4a92-819e-8372c5053ec8",
+      "model": "Qwen/Qwen3-4B-Base",
+      "max_iterations": 1,
+      "hyperparams": {
+        "n_epochs": 4,
+        "learning_rate": 0.0002,
+        "lora_r": 64,
+        "lora_alpha": 128,
+        "lora_dropout": 0.05
+      },
+      "note": "自作言語v1",
+      "created_at": "2026-12-21T00:00:58+09:00"
     }
   ]
 }
