@@ -2,7 +2,7 @@
 
 話す量は約950字。1分あたり320字で読んで3分弱になる。【 】は画面に出すもの。
 
-用意するもの: アプリを先に起動しておく（`uv run lang/app/server.py`、`http://localhost:8770`）。アプリが動かないときは、YouTube の動画（https://youtu.be/WSPo9sVsrOY）を流して、実演の部分をその上で話す。
+用意するもの: アプリを先に起動しておく（`uv run lang/app/server.py`、`http://localhost:8770`）。アプリが動かないときは、YouTube の動画（https://youtu.be/1zUoALHRV1k）を流す。Meet の画面共有では「音声を共有」をオンにする。
 
 ---
 
